@@ -1,0 +1,24 @@
+{
+  "name": "tavla",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tavla - Turkish-first backgammon mobile game (Expo + Firebase)",
+  "license": "MIT",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "functions",
+    "e2e"
+  ],
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "test:engine": "npm run test -w @tavla/engine"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

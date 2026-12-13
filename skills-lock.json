@@ -1,0 +1,29 @@
+{
+  "skills": {
+    "frontend-design": {
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "computedHash": "83485963700bcf11d5bf78118facb301676b69d918fee2e45a95e7f1a2840f6c",
+      "installMode": "copy",
+      "skillPath": "skills/frontend-design/SKILL.md",
+      "source": "anthropics/skills",
+      "sourceType": "github"
+    },
+    "game-feel": {
+      "commit": "b0ae414a3765452a7f16760f740e30b862ff7f30",
+      "computedHash": "73c5e01c2a3cc5acd4bbc35e2de7a394c8dfb760bc71711b5b276f14d89b98e7",
+      "installMode": "copy",
+      "skillPath": "skills/design/game-feel/SKILL.md",
+      "source": "rshankras/claude-code-apple-skills",
+      "sourceType": "github"
+    },
+    "ui-android": {
+      "commit": "370e4408993dc55a7abaee6456f554da968c52c3",
+      "computedHash": "053482dd628d9b1d57d4e97ec8a65ff9ffdd090fd44f44191e1a00da9fe38dac",
+      "installMode": "copy",
+      "skillPath": "skills/ui-android/SKILL.md",
+      "source": "rshzrh/ui-design-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

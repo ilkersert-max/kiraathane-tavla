@@ -5,7 +5,13 @@ import { LoadSkiaWeb } from "@shopify/react-native-skia/lib/module/web/LoadSkiaW
  * global `CanvasKit` nesnesini hazır hale getirir.
  */
 export async function loadSkiaWeb(): Promise<void> {
+  // GitHub Pages proje sitesi alt dizinde sunulur: /kiraathane-tavla/canvaskit.wasm
+  const base =
+    typeof window !== "undefined" &&
+    window.location.hostname.endsWith("github.io")
+      ? `/${window.location.pathname.split("/").filter(Boolean)[0] ?? ""}`
+      : "";
   await LoadSkiaWeb({
-    locateFile: () => "/canvaskit.wasm",
+    locateFile: () => `${base}/canvaskit.wasm`,
   });
 }

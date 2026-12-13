@@ -45,12 +45,13 @@ const TIER_SPECS: Record<PuzzleTier, TierSpec> = {
 };
 
 const TITLES: Record<string, string[]> = {
-  hit: ["Vur ve Kaç", "Açık Taşı Cezalandır", "Kırma Ustası"],
-  bearoff: ["Son Taşlar", "Hassas Taşıma", "Bitiş Çizgisi"],
-  prime: ["Kapıyı Kapat", "Duvarı Ör", "İç Sahayı Kilitle"],
-  easy: ["Isınma Turu", "İlk Adım"],
-  medium: ["Dengede Kal", "İnce Hesap"],
-  hard: ["Usta İşi", "Şampiyonun Hamlesi"],
+  hit: ["Vur ve Kaç", "Açık Taşı Cezalandır", "Kırma Ustası", "Kır ve Sıvış", "Son Nefeste Kır"],
+  bearoff: ["Son Taşlar", "Hassas Taşıma", "Bitiş Çizgisi", "Az Kaldı", "Tek Taş Zamanı"],
+  prime: ["Kapıyı Kapat", "Duvarı Ör", "İç Sahayı Kilitle", "Kilit Duvar", "Önünü Kapat"],
+  entry: ["Bar Girişi", "Cehennemden Dönüş", "İlk Adımı Sen At"],
+  easy: ["Isınma Turu", "İlk Adım", "Kolay Lokma"],
+  medium: ["Dengede Kal", "İnce Hesap", "Kritik An"],
+  hard: ["Usta İşi", "Şampiyonun Hamlesi", "Altın Hamle"],
 };
 
 function randInt(rng: Rng, min: number, max: number): number {
@@ -114,6 +115,64 @@ function bearoffBoard(rng: Rng): BoardState {
   return board;
 }
 
+/** Bar girişi pozisyonu: beyaz barda, siyah iç saha önünde kısmi prime ile. */
+function entryBoard(rng: Rng): BoardState {
+  const board = emptyBoard();
+  const place = (p: number, delta: number): boolean => {
+    const cur = board.points[p - 1]!;
+    const next = cur + delta;
+    if (next !== 0 && Math.sign(next) !== Math.sign(delta)) return false;
+    if (Math.abs(next) > 5) return false;
+    board.points[p - 1] = next;
+    return true;
+  };
+  let blackLeft = 15;
+  const primeStart = randInt(rng, 3, 5);
+  const primeLen = randInt(rng, 3, 4);
+  for (let p = primeStart; p < primeStart + primeLen; p++) {
+    const n = randInt(rng, 2, 3);
+    for (let k = 0; k < n && blackLeft > 0; k++) {
+      if (place(p, -1)) blackLeft--;
+    }
+  }
+  const blackSpots = [24, 19, 17, 13, 12];
+  let guard = 0;
+  while (blackLeft > 0 && guard++ < 200) {
+    if (place(pick(rng, blackSpots), -1)) blackLeft--;
+  }
+  board.off.black = blackLeft;
+  const barWhite = randInt(rng, 1, 2);
+  board.bar.white = barWhite;
+  let whiteLeft = 15 - barWhite;
+  const whiteSpots = [24, 13, 12, 8, 6, 5];
+  guard = 0;
+  while (whiteLeft > 0 && guard++ < 200) {
+    if (place(pick(rng, whiteSpots), 1)) whiteLeft--;
+  }
+  board.off.white = whiteLeft;
+  return board;
+}
+
+/** Saf yarış pozisyonu: iki taraf da kendi sahasında, temas yok. */
+function raceBoard(rng: Rng): BoardState {
+  const board = emptyBoard();
+  const distribute = (off: number, lo: number, hi: number, sign: 1 | -1) => {
+    let left = 15 - off;
+    let guard = 0;
+    while (left > 0 && guard++ < 300) {
+      const p = randInt(rng, lo, hi);
+      if (Math.abs(board.points[p - 1]!) < 5) {
+        board.points[p - 1]! += sign;
+        left--;
+      }
+    }
+    return 15 - left;
+  };
+  board.off.white = distribute(randInt(rng, 0, 7), 1, 6, 1);
+  board.off.black = distribute(randInt(rng, 0, 7), 19, 24, -1);
+  return board;
+}
+
 interface Features {
   hit: boolean;
   bearoff: boolean;
@@ -140,7 +199,8 @@ function featuresOf(board: BoardState, turn: Turn): Features {
 function titleFor(rng: Rng, tier: PuzzleTier, f: Features): string {
   if (f.hit) return pick(rng, TITLES.hit!);
   if (f.bearoff) return pick(rng, TITLES.bearoff!);
-  if (f.madePoint || f.fromBar) return pick(rng, TITLES.prime!);
+  if (f.fromBar) return pick(rng, TITLES.entry!);
+  if (f.madePoint) return pick(rng, TITLES.prime!);
   return pick(rng, TITLES[tier]!);
 }
 
@@ -150,6 +210,8 @@ function objectiveFor(f: Features, dice: DiceRoll): string {
     return `Zarlar: ${d}. Rakibin açık taşını kırıp avantajı ele geçir; en iyi hamleyi bul.`;
   if (f.bearoff)
     return `Zarlar: ${d}. Taşların iç sahada; doğru taşıma sırası oyunu bitirir, yanlışı rakibe nefes aldırır.`;
+  if (f.fromBar)
+    return `Zarlar: ${d}. Barda taşın var; giriş zarını doğru kullanıp oyuna tutun.`;
   if (f.madePoint)
     return `Zarlar: ${d}. Doğru hamleyle iç sahayı kapat ve rakibin girişini zorlaştır.`;
   return `Zarlar: ${d}. Verilen zarla en iyi hamleyi bul; hamlen anında puanlanır.`;
@@ -214,10 +276,22 @@ export function generatePuzzle(seedKey: string, tier: PuzzleTier): GeneratedPuzz
   let best: Attempt | null = null;
 
   for (let i = 0; i < spec.maxAttempts; i++) {
-    const board =
-      tier === "hard" && rng() < 0.5
-        ? bearoffBoard(rng)
-        : playout(rng, randInt(rng, spec.pliesMin, spec.pliesMax));
+    const roll = rng();
+    let board: BoardState;
+    if (tier === "hard") {
+      board =
+        roll < 0.34
+          ? playout(rng, randInt(rng, spec.pliesMin, spec.pliesMax))
+          : roll < 0.62
+            ? bearoffBoard(rng)
+            : roll < 0.81
+              ? entryBoard(rng)
+              : raceBoard(rng);
+    } else if (tier === "medium" && roll < 0.25) {
+      board = entryBoard(rng);
+    } else {
+      board = playout(rng, randInt(rng, spec.pliesMin, spec.pliesMax));
+    }
     const attempt = evaluateAttempt(board, rollDice(rng), spec);
     if (!attempt) continue;
     if (passes(attempt, spec)) {
@@ -260,15 +334,30 @@ export function dateKeyOf(d: Date): string {
   return `${d.getFullYear()}-${m}-${day}`;
 }
 
-/** Bir günün bulmaca seti: kolay, orta ve günün usta (zor) bulmacası. */
+/**
+ * Bir günün bulmaca seti: günün usta (zor) bulmacası + 4 günlük pozisyon
+ * (kolay, orta×2, zor). Mobil ekran bunlara dönen klasiği ekler.
+ */
 export function dailyPuzzleSet(dateKey: string): {
-  easy: GeneratedPuzzle;
-  medium: GeneratedPuzzle;
   featured: GeneratedPuzzle;
+  puzzles: GeneratedPuzzle[];
 } {
+  const usedTitles = new Set<string>();
+  const unique = (seedKey: string, tier: PuzzleTier): GeneratedPuzzle => {
+    let candidate = generatePuzzle(seedKey, tier);
+    for (let retry = 1; retry <= 4 && usedTitles.has(candidate.title); retry++) {
+      candidate = generatePuzzle(`${seedKey}:r${retry}`, tier);
+    }
+    usedTitles.add(candidate.title);
+    return candidate;
+  };
   return {
-    easy: generatePuzzle(`${dateKey}:easy`, "easy"),
-    medium: generatePuzzle(`${dateKey}:medium`, "medium"),
-    featured: generatePuzzle(`${dateKey}:hard`, "hard"),
+    featured: unique(`${dateKey}:hard:1`, "hard"),
+    puzzles: [
+      unique(`${dateKey}:easy:1`, "easy"),
+      unique(`${dateKey}:medium:1`, "medium"),
+      unique(`${dateKey}:medium:2`, "medium"),
+      unique(`${dateKey}:hard:2`, "hard"),
+    ],
   };
 }

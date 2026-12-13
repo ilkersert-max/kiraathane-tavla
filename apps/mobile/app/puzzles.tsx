@@ -34,9 +34,12 @@ export default function PuzzlesScreen() {
   const featured = daily.featured;
   const classic = SCENARIOS[dayOfYear % SCENARIOS.length]!;
   type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
+  const DAILY_ICONS: IconName[] = ["leaf", "sword", "target", "crown-outline"];
   const listItems: { scenario: ScenarioPreset; icon: IconName }[] = [
-    { scenario: daily.easy, icon: "leaf" },
-    { scenario: daily.medium, icon: "sword" },
+    ...daily.puzzles.map((scenario, i) => ({
+      scenario,
+      icon: DAILY_ICONS[i % DAILY_ICONS.length]!,
+    })),
     {
       scenario: classic,
       icon: SCENARIO_ICONS[dayOfYear % SCENARIO_ICONS.length]!,

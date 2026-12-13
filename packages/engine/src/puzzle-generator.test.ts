@@ -48,12 +48,23 @@ describe("puzzle-generator", () => {
     }
   }, 30_000);
 
-  it("dailyPuzzleSet üç seviyeyi de üretir", () => {
+  it("dailyPuzzleSet günün usta bulmacası + 4 günlük pozisyon üretir", () => {
     const set = dailyPuzzleSet("2099-05-17");
-    expect(set.easy.tier).toBe("easy");
-    expect(set.medium.tier).toBe("medium");
     expect(set.featured.tier).toBe("hard");
     expect(set.featured.id).toContain("2099-05-17");
+    expect(set.puzzles).toHaveLength(4);
+    expect(set.puzzles.map((p) => p.tier)).toEqual([
+      "easy",
+      "medium",
+      "medium",
+      "hard",
+    ]);
+    for (const p of [set.featured, ...set.puzzles]) {
+      expect(validateBoard(p.board)).toEqual([]);
+      expect(getLegalTurns(p.board, "white", p.dice).length).toBeGreaterThan(0);
+    }
+    const titles = [set.featured, ...set.puzzles].map((p) => p.title);
+    expect(new Set(titles).size).toBe(titles.length);
   }, 30_000);
 
   it("dateKeyOf YYYY-MM-DD biçimi verir", () => {

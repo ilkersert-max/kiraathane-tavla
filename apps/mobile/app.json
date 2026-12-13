@@ -24,8 +24,10 @@
     },
     "web": {
       "bundler": "metro",
-      "baseUrl": "/kiraathane-tavla",
       "favicon": "./assets/favicon.png"
+    },
+    "experiments": {
+      "baseUrl": "/kiraathane-tavla"
     },
     "plugins": [
       "expo-router",

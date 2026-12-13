@@ -45,6 +45,7 @@ function Segmented({
           ]}
         >
           <Text
+            numberOfLines={1}
             style={[
               styles.segText,
               compact && styles.segTextCompact,
@@ -67,6 +68,7 @@ function MenuButton({
   primary,
   icon,
   compact = false,
+  tile = false,
 }: {
   title: string;
   subtitle?: string;
@@ -75,6 +77,7 @@ function MenuButton({
   primary?: boolean;
   icon?: IconName;
   compact?: boolean;
+  tile?: boolean;
 }) {
   return (
     <Pressable
@@ -84,7 +87,8 @@ function MenuButton({
       accessibilityState={{ disabled: !!disabled }}
       style={({ pressed }) => [
         styles.button,
-        compact && styles.buttonCompact,
+        tile && styles.buttonTile,
+        compact && (tile ? styles.buttonTileCompact : styles.buttonCompact),
         primary ? styles.buttonPrimary : styles.buttonNormal,
         disabled && styles.buttonDisabled,
         pressed && !disabled && styles.buttonPressed,
@@ -96,13 +100,14 @@ function MenuButton({
           size={compact ? 20 : iconSize.md}
           color={primary ? colors.onPrimary : colors.goldBright}
           accessible={false}
-          style={styles.buttonIcon}
+          style={[styles.buttonIcon, tile && styles.buttonIconTile]}
         />
       ) : null}
-      <View style={styles.buttonTextWrap}>
+      <View style={[styles.buttonTextWrap, tile && styles.buttonTextWrapTile]}>
         <Text
           style={[
             styles.buttonTitle,
+            tile && styles.buttonTitleTile,
             compact && styles.buttonTitleCompact,
             primary && styles.buttonTitlePrimary,
           ]}
@@ -110,12 +115,19 @@ function MenuButton({
           {title}
         </Text>
         {subtitle && !compact ? (
-          <Text style={[styles.buttonSubtitle, primary && styles.buttonSubtitlePrimary]}>
+          <Text
+            numberOfLines={tile ? 2 : undefined}
+            style={[
+              styles.buttonSubtitle,
+              tile && styles.buttonSubtitleTile,
+              primary && styles.buttonSubtitlePrimary,
+            ]}
+          >
             {subtitle}
           </Text>
         ) : null}
       </View>
-      {!disabled ? (
+      {!disabled && !tile ? (
         <MaterialCommunityIcons
           name="chevron-right"
           size={compact ? 20 : iconSize.md}
@@ -123,7 +135,7 @@ function MenuButton({
           accessible={false}
         />
       ) : null}
-      {disabled ? <Text style={styles.badge}>Yakında</Text> : null}
+      {disabled ? <Text style={[styles.badge, tile && styles.badgeTile]}>Yakında</Text> : null}
     </Pressable>
   );
 }
@@ -144,6 +156,8 @@ export default function HomeScreen() {
           : "Çaylak";
   const [difficulty, setDifficulty] = useState<Difficulty>("medium");
   const [points, setPoints] = useState(3);
+  const difficultyLabel =
+    difficulty === "easy" ? "Kolay" : difficulty === "hard" ? "Zor" : "Orta";
 
   const playBot = () => {
     router.push(`/game?difficulty=${difficulty}&points=${points}` as Href);
@@ -245,52 +259,87 @@ export default function HomeScreen() {
         )}
 
         <View style={[styles.optionsCard, compact && styles.optionsCardCompact]}>
-          <Text style={[styles.optionsTitle, compact && styles.optionsTitleCompact]}>
-            Maç Ayarları
-          </Text>
-          <Text style={[styles.optionsLabel, compact && styles.optionsLabelCompact]}>
-            Bot zorluğu
-          </Text>
-          <Segmented
-            compact={compact}
-            options={[
-              { value: "easy", label: "Kolay" },
-              { value: "medium", label: "Orta" },
-              { value: "hard", label: "Zor" },
-            ]}
-            value={difficulty}
-            onPick={(v) => setDifficulty(v as Difficulty)}
-          />
-          <Text style={[styles.optionsLabel, compact && styles.optionsLabelCompact]}>
-            Maç uzunluğu
-          </Text>
-          <Segmented
-            compact={compact}
-            options={[1, 3, 5, 7].map((p) => ({
-              value: String(p),
-              label: `${p} puan`,
-            }))}
-            value={String(points)}
-            onPick={(v) => setPoints(Number(v))}
-          />
+          <View style={styles.optionsHeader}>
+            <Text style={[styles.optionsTitle, compact && styles.optionsTitleCompact]}>
+              Maç Ayarları
+            </Text>
+            <Text style={[styles.optionsSummary, compact && styles.optionsSummaryCompact]}>
+              {difficultyLabel} · {points} puan
+            </Text>
+          </View>
+          <View style={styles.optionRow}>
+            <Text style={[styles.optionsLabel, compact && styles.optionsLabelCompact]}>
+              Bot
+            </Text>
+            <View style={styles.optionControl}>
+              <Segmented
+                compact={compact}
+                options={[
+                  { value: "easy", label: "Kolay" },
+                  { value: "medium", label: "Orta" },
+                  { value: "hard", label: "Zor" },
+                ]}
+                value={difficulty}
+                onPick={(v) => setDifficulty(v as Difficulty)}
+              />
+            </View>
+          </View>
+          <View style={styles.optionRow}>
+            <Text style={[styles.optionsLabel, compact && styles.optionsLabelCompact]}>
+              Puan
+            </Text>
+            <View style={styles.optionControl}>
+              <Segmented
+                compact={compact}
+                options={[1, 3, 5, 7].map((p) => ({
+                  value: String(p),
+                  label: `${p} puan`,
+                }))}
+                value={String(points)}
+                onPick={(v) => setPoints(Number(v))}
+              />
+            </View>
+          </View>
         </View>
 
         <MenuButton title="Hızlı Oyun" subtitle="Bota karşı, seçiminle anında başla" onPress={playBot} primary icon="robot-outline" compact={compact} />
-        <MenuButton
-          title="İki Kişilik"
-          subtitle="Aynı cihazda karşılıklı oyna"
-          onPress={() => router.push(`/game?mode=local&points=${points}` as Href)}
-          icon="account-group"
-          compact={compact}
-        />
-        <MenuButton
-          title="Usta Pozisyonları"
-          subtitle="Kritik pozisyonlar ve bulmacalar"
-          onPress={() => router.push("/puzzles" as Href)}
-          icon="puzzle-outline"
-          compact={compact}
-        />
-        <MenuButton title="Çevrimiçi Maç" subtitle="Eşleştirme + Elo (yakında Firebase)" disabled icon="earth" compact={compact} />
+        <View style={[styles.menuGrid, compact && styles.menuGridCompact]}>
+          <View style={styles.menuCell}>
+            <MenuButton
+              tile
+              title="İki Kişilik"
+              subtitle="Aynı cihazda karşılıklı oyna"
+              onPress={() => router.push(`/game?mode=local&points=${points}` as Href)}
+              icon="account-group"
+              compact={compact}
+            />
+          </View>
+          <View style={styles.menuCell}>
+            <MenuButton
+              tile
+              title="Usta Pozisyonları"
+              subtitle="Kritik pozisyonlar ve bulmacalar"
+              onPress={() => router.push("/puzzles" as Href)}
+              icon="puzzle-outline"
+              compact={compact}
+            />
+          </View>
+        </View>
+        <View style={[styles.menuGrid, compact && styles.menuGridCompact]}>
+          <View style={styles.menuCell}>
+            <MenuButton tile title="Çevrimiçi Maç" subtitle="Eşleştirme + Elo (yakında Firebase)" disabled icon="earth" compact={compact} />
+          </View>
+          <View style={styles.menuCell}>
+            <MenuButton
+              tile
+              title="Ayarlar"
+              subtitle="Ses, titreşim ve görünüm"
+              onPress={() => router.push("/settings" as Href)}
+              icon="cog-outline"
+              compact={compact}
+            />
+          </View>
+        </View>
 
         {!user ? (
           <View style={styles.guestRow}>
@@ -313,14 +362,6 @@ export default function HomeScreen() {
             </View>
           </View>
         ) : null}
-
-        <MenuButton
-          title="Ayarlar"
-          subtitle="Ses, titreşim ve görünüm"
-          onPress={() => router.push("/settings" as Href)}
-          icon="cog-outline"
-          compact={compact}
-        />
 
         <Text style={[styles.footer, compact && styles.footerCompact]}>
           Tavla v0.1.0. Çevrimiçi modlar yakında geliyor.
@@ -504,35 +545,46 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderWidth: 1.5,
     borderRadius: 16,
-    padding: 12,
-    gap: spacing.xs,
+    padding: 10,
+    gap: 3,
+  },
+  optionsHeader: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    justifyContent: "space-between",
   },
   optionsTitle: {
     color: colors.cream,
-    fontSize: 15,
+    fontSize: 14,
     fontFamily: fonts.heading,
-    marginBottom: 2,
   },
+  optionsSummary: {
+    color: colors.goldBright,
+    fontSize: 11,
+    fontFamily: fonts.bodyBold,
+  },
+  optionRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  optionControl: { flex: 1 },
   optionsLabel: {
+    width: 52,
     color: colors.creamDim,
     fontSize: 12,
     fontFamily: fonts.bodyBold,
-    marginTop: 4,
   },
-  segRow: { flexDirection: "row", gap: 6 },
+  segRow: { flexDirection: "row", gap: 4 },
   segButton: {
     flex: 1,
-    minHeight: 36,
+    minHeight: 32,
     justifyContent: "center",
     alignItems: "center",
     borderRadius: 999,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.bgDeep,
-    paddingVertical: 6,
+    paddingVertical: 4,
   },
   segButtonActive: { backgroundColor: colors.gold, borderColor: colors.gold },
-  segText: { color: colors.cream, fontFamily: fonts.bodyBold, fontSize: 13 },
+  segText: { color: colors.cream, fontFamily: fonts.bodyBold, fontSize: 12 },
   segTextActive: { color: colors.onPrimary },
   pressed: { opacity: 0.85, transform: [{ scale: 0.97 }] },
   guestRow: { flexDirection: "row", gap: 8 },
@@ -550,12 +602,30 @@ const styles = StyleSheet.create({
   statBoxCompact: { paddingVertical: 5, borderRadius: 10 },
   statValueCompact: { fontSize: 15 },
   levelValueCompact: { fontSize: 13 },
-  optionsCardCompact: { padding: 8, gap: 3 },
-  optionsTitleCompact: { fontSize: 13, marginBottom: 0 },
-  optionsLabelCompact: { fontSize: 11, marginTop: 2 },
-  segButtonCompact: { minHeight: 28, paddingVertical: 3 },
-  segTextCompact: { fontSize: 12 },
+  optionsCardCompact: { padding: 7, gap: 2 },
+  optionsTitleCompact: { fontSize: 12 },
+  optionsSummaryCompact: { fontSize: 10 },
+  optionsLabelCompact: { width: 44, fontSize: 11 },
+  segButtonCompact: { minHeight: 25, paddingVertical: 2 },
+  segTextCompact: { fontSize: 11 },
   buttonCompact: { minHeight: 42, paddingVertical: 6, paddingHorizontal: 12 },
   buttonTitleCompact: { fontSize: 15 },
   footerCompact: { fontSize: 11, lineHeight: 13, marginTop: 0 },
+  menuGrid: { flexDirection: "row", gap: 8 },
+  menuGridCompact: { gap: 6 },
+  menuCell: { flex: 1 },
+  buttonTile: {
+    flexDirection: "column",
+    alignItems: "flex-start",
+    justifyContent: "center",
+    minHeight: 72,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+  },
+  buttonIconTile: { marginRight: 0, marginBottom: 6 },
+  buttonTextWrapTile: { flex: 0 },
+  buttonTitleTile: { fontSize: 16, lineHeight: 19 },
+  buttonSubtitleTile: { fontSize: 12, lineHeight: 15 },
+  badgeTile: { right: 10, top: 9, fontSize: 10 },
+  buttonTileCompact: { minHeight: 58, paddingVertical: 9, paddingHorizontal: 12 },
 });

@@ -37,6 +37,7 @@ function Segmented({
           onPress={() => onPick(opt.value)}
           accessibilityRole="button"
           accessibilityState={{ selected: value === opt.value }}
+          hitSlop={{ top: 7, bottom: 7, left: 2, right: 2 }}
           style={({ pressed }) => [
             styles.segButton,
             compact && styles.segButtonCompact,
@@ -85,6 +86,7 @@ function MenuButton({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ disabled: !!disabled }}
+      hitSlop={6}
       style={({ pressed }) => [
         styles.button,
         tile && styles.buttonTile,
@@ -95,13 +97,24 @@ function MenuButton({
       ]}
     >
       {icon ? (
-        <MaterialCommunityIcons
-          name={icon}
-          size={compact ? 20 : iconSize.md}
-          color={primary ? colors.onPrimary : colors.goldBright}
-          accessible={false}
-          style={[styles.buttonIcon, tile && styles.buttonIconTile]}
-        />
+        tile ? (
+          <View style={[styles.tileIconChip, compact && styles.tileIconChipCompact]}>
+            <MaterialCommunityIcons
+              name={icon}
+              size={compact ? 20 : 22}
+              color={primary ? colors.onPrimary : colors.goldBright}
+              accessible={false}
+            />
+          </View>
+        ) : (
+          <MaterialCommunityIcons
+            name={icon}
+            size={compact ? 20 : iconSize.md}
+            color={primary ? colors.onPrimary : colors.goldBright}
+            accessible={false}
+            style={styles.buttonIcon}
+          />
+        )
       ) : null}
       <View style={[styles.buttonTextWrap, tile && styles.buttonTextWrapTile]}>
         <Text
@@ -114,7 +127,7 @@ function MenuButton({
         >
           {title}
         </Text>
-        {subtitle && !compact ? (
+        {subtitle && (!compact || primary) ? (
           <Text
             numberOfLines={tile ? 2 : undefined}
             style={[
@@ -382,7 +395,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   bgBoardInner: {
-    opacity: 0.16,
+    opacity: 0.12,
     transform: [{ scale: 1.15 }, { translateY: -24 }],
   },
   container: {
@@ -447,7 +460,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   buttonDisabled: { opacity: 0.5 },
-  buttonPressed: { opacity: 0.8 },
+  buttonPressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
   buttonTitle: {
     color: colors.cream,
     fontSize: 16,
@@ -571,7 +584,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: fonts.bodyBold,
   },
-  segRow: { flexDirection: "row", gap: 4 },
+  segRow: {
+    flexDirection: "row",
+    gap: 2,
+    backgroundColor: colors.bgDeep,
+    borderRadius: 999,
+    padding: 2,
+  },
   segButton: {
     flex: 1,
     minHeight: 32,
@@ -579,8 +598,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.bgDeep,
+    borderColor: "transparent",
+    backgroundColor: "transparent",
     paddingVertical: 4,
   },
   segButtonActive: { backgroundColor: colors.gold, borderColor: colors.gold },
@@ -590,7 +609,7 @@ const styles = StyleSheet.create({
   guestRow: { flexDirection: "row", gap: 8 },
   guestCell: { flex: 1 },
   /* Kompakt mod (kısa pencere): tek sayfa, kaydırma yok */
-  containerCompact: { paddingTop: 8, paddingBottom: 8, gap: 6 },
+  containerCompact: { paddingTop: 8, paddingBottom: 8, gap: 8 },
   logoWrapCompact: { marginTop: 0, gap: 6 },
   logoBadgeCompact: { width: 30, height: 30, borderRadius: 9 },
   logoCompact: { fontSize: 22 },
@@ -604,28 +623,38 @@ const styles = StyleSheet.create({
   levelValueCompact: { fontSize: 13 },
   optionsCardCompact: { padding: 7, gap: 2 },
   optionsTitleCompact: { fontSize: 12 },
-  optionsSummaryCompact: { fontSize: 10 },
+  optionsSummaryCompact: { fontSize: 11 },
   optionsLabelCompact: { width: 44, fontSize: 11 },
-  segButtonCompact: { minHeight: 25, paddingVertical: 2 },
+  segButtonCompact: { minHeight: 26, paddingVertical: 2 },
   segTextCompact: { fontSize: 11 },
   buttonCompact: { minHeight: 42, paddingVertical: 6, paddingHorizontal: 12 },
   buttonTitleCompact: { fontSize: 15 },
   footerCompact: { fontSize: 11, lineHeight: 13, marginTop: 0 },
   menuGrid: { flexDirection: "row", gap: 8 },
-  menuGridCompact: { gap: 6 },
+  menuGridCompact: { gap: 8 },
   menuCell: { flex: 1 },
   buttonTile: {
-    flexDirection: "column",
-    alignItems: "flex-start",
-    justifyContent: "center",
-    minHeight: 72,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: 68,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
   },
-  buttonIconTile: { marginRight: 0, marginBottom: 6 },
-  buttonTextWrapTile: { flex: 0 },
+  tileIconChip: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: colors.panelLight,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: spacing.sm,
+  },
+  tileIconChipCompact: { width: 34, height: 34, borderRadius: 11 },
+  buttonTextWrapTile: { flex: 1 },
   buttonTitleTile: { fontSize: 16, lineHeight: 19 },
   buttonSubtitleTile: { fontSize: 12, lineHeight: 15 },
-  badgeTile: { right: 10, top: 9, fontSize: 10 },
-  buttonTileCompact: { minHeight: 58, paddingVertical: 9, paddingHorizontal: 12 },
+  badgeTile: { right: 10, top: 8, fontSize: 10 },
+  buttonTileCompact: { minHeight: 60, paddingVertical: 8, paddingHorizontal: 10 },
 });

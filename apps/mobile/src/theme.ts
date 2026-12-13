@@ -1,31 +1,31 @@
 /**
- * Tasarım sistemi (ui-android token disiplini + Midnight Pro yapısı,
- * marka: sıcak ceviz/bronz altın):
- * - Koyu zemin üzerinde tonally katmanlı yüzeyler (derinlik gölgeyle değil,
- *   yüzey tonuyla), saç çizgisi kenarlıklar
- * - Birincil eylem: pirinç altın üzerinde koyu metin
+ * Tasarım sistemi (ui-android token disiplini + açık, ferah gündüz teması,
+ * marka: sıcak krem masa + ceviz tahta + canlı amber):
+ * - Krem zemin üzerinde beyaz paneller (derinlik gölgeyle değil,
+ *   yüzey tonuyla), saç çizgisi kenarlıklar; ahşap tahta ışıklı nesne
+ * - Birincil eylem: canlı amber üzerinde koyu metin
  * - Tipografi: Cormorant (display) + Montserrat (gövde)
  */
 export const colors = {
-  bg: "#14100B",
-  bgDeep: "#0E0A06",
-  panel: "#211912",
-  panelLight: "#2D2115",
-  border: "#4A3823",
+  bg: "#FBF3E4",
+  bgDeep: "#F0E3C8",
+  panel: "#FFFFFF",
+  panelLight: "#F7ECD7",
+  border: "#E6D3AC",
   woodDark: "#0E0A06",
   wood: "#211912",
   woodLight: "#2D2115",
-  gold: "#C9A227",
-  goldBright: "#E3B341",
+  gold: "#F0A91E",
+  goldBright: "#9C6E0B",
   accent: "#B45309",
-  onPrimary: "#1A1206",
-  cream: "#F3EBDD",
-  creamDim: "#B8A88F",
+  onPrimary: "#2A1802",
+  cream: "#2E1E10",
+  creamDim: "#83643F",
   ink: "#141414",
   whiteChecker: "#FFFDF5",
   blackChecker: "#17100B",
-  danger: "#EF4444",
-  success: "#22C55E",
+  danger: "#D92D20",
+  success: "#178A45",
 } as const;
 
 export const fonts = {

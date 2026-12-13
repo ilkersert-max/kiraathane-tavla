@@ -6,8 +6,8 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "tavla",
-    "userInterfaceStyle": "dark",
-    "backgroundColor": "#0E2A1F",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FBF3E4",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.tavla.app"

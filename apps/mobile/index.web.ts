@@ -1,4 +1,4 @@
-import { LoadSkiaWeb } from "@shopify/react-native-skia/lib/module/web/LoadSkiaWeb";
+import { loadSkiaWeb } from "./src/loadSkiaWeb";
 
 declare const require: (id: string) => unknown;
 
@@ -10,9 +10,8 @@ declare const require: (id: string) => unknown;
  *  dinamik import chunk'ları sorun çıkarabiliyor.)
  */
 async function bootstrap() {
-  await LoadSkiaWeb({
-    locateFile: () => "/canvaskit.wasm",
-  });
+  // locateFile yolu src/loadSkiaWeb.web.ts içinde (GitHub Pages alt dizini dahil)
+  await loadSkiaWeb();
   require("expo-router/entry");
 }
 

@@ -1620,7 +1620,7 @@ export default function GameScreen() {
             style={[
               styles.sideRail,
               styles.sideRailLeft,
-              { width: Math.min(170, (windowWidth - boardWidth) / 2 - 24) },
+              { width: Math.min(156, (windowWidth - boardWidth) / 2 - 24) },
             ]}
           >
             <View style={styles.railTopRow}>
@@ -1691,7 +1691,7 @@ export default function GameScreen() {
             style={[
               styles.sideRail,
               styles.sideRailRight,
-              { width: Math.min(170, (windowWidth - boardWidth) / 2 - 24) },
+              { width: Math.min(156, (windowWidth - boardWidth) / 2 - 24) },
             ]}
           >
             <View style={styles.sideCard}>
@@ -2055,10 +2055,10 @@ const styles = StyleSheet.create({
   },
   sideColumn: {
     width: "100%",
-    gap: spacing.md,
+    gap: 10,
   },
   sideColumnWide: {
-    width: 280,
+    width: 240,
     flexShrink: 0,
   },
   boardArea: {
@@ -2072,13 +2072,13 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     justifyContent: "center",
-    gap: spacing.sm,
+    gap: 6,
   },
   sideRailRight: {
     right: spacing.md,
     justifyContent: "flex-start",
     // Sol raydaki geri/ses satırı + başlık yüksekliği: kartlar aynı hizada
-    paddingTop: 84,
+    paddingTop: 60,
   },
   sideRailLeft: {
     left: spacing.md,
@@ -2101,10 +2101,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.panel,
     borderWidth: 1.5,
     borderColor: colors.border,
-    borderRadius: 16,
-    padding: spacing.sm,
+    borderRadius: 14,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
     alignItems: "center",
-    gap: 2,
+    gap: 1,
     width: "100%",
   },
   topBar: {
@@ -2120,9 +2121,9 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   iconButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 22,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: colors.panel,
     borderWidth: 1.5,
     borderColor: colors.border,
@@ -2138,8 +2139,8 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderWidth: 1,
     borderRadius: 16,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
   message: {
     color: colors.cream,
@@ -2174,27 +2175,27 @@ const styles = StyleSheet.create({
   primaryButton: {
     backgroundColor: colors.gold,
     borderRadius: 999,
-    paddingVertical: 11,
-    minHeight: 48,
+    paddingVertical: 8,
+    minHeight: 40,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: spacing.sm,
+    gap: 6,
     width: "100%",
   },
   primaryButtonText: {
     color: colors.onPrimary,
     fontFamily: fonts.heading,
-    fontSize: 14,
+    fontSize: 13,
   },
   secondaryButton: {
     borderRadius: 999,
-    paddingVertical: 10,
-    minHeight: 48,
+    paddingVertical: 7,
+    minHeight: 38,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: spacing.sm,
+    gap: 6,
     width: "100%",
     borderWidth: 1,
     borderColor: colors.border,
@@ -2202,7 +2203,7 @@ const styles = StyleSheet.create({
   },
   secondaryButtonText: {
     color: colors.cream,
-    fontSize: 13,
+    fontSize: 12,
     fontFamily: fonts.bodyBold,
   },
   buttonDisabled: { opacity: 0.45 },
@@ -2211,8 +2212,8 @@ const styles = StyleSheet.create({
   scoreboardWide: {
     flexDirection: "column",
     alignItems: "center",
-    gap: spacing.sm,
-    paddingVertical: spacing.md,
+    gap: 6,
+    paddingVertical: 10,
   },
   playerSide: {
     flexDirection: "row",
@@ -2226,13 +2227,13 @@ const styles = StyleSheet.create({
   playerSideText: { alignItems: "flex-end" },
   playerName: {
     color: colors.cream,
-    fontSize: 14,
+    fontSize: 13,
     fontFamily: fonts.heading,
   },
   avatar: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     borderWidth: 2,
     borderColor: "#141414",
     alignItems: "center",
@@ -2253,7 +2254,7 @@ const styles = StyleSheet.create({
   scoreRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
   scoreBig: {
     color: colors.cream,
-    fontSize: 20,
+    fontSize: 17,
     fontFamily: fonts.heading,
     fontVariant: ["tabular-nums"],
   },
@@ -2308,7 +2309,7 @@ const styles = StyleSheet.create({
   },
   scoreSide: { alignItems: "flex-end" },
   controlsRow: { flexDirection: "row", gap: spacing.sm, width: "100%" },
-  phaseSlot: { minHeight: 104 },
+  phaseSlot: { minHeight: 92 },
   phaseSlotOff: { minHeight: 0 },
   resignText: { color: colors.danger },
   ghostActive: { borderColor: "#E3B341" },
@@ -2390,7 +2391,8 @@ const styles = StyleSheet.create({
   waiting: {
     color: colors.cream,
     fontFamily: fonts.bodyBold,
-    fontSize: 16,
-    minHeight: 48,
+    fontSize: 13,
+    minHeight: 38,
+    textAlign: "center",
   },
 });

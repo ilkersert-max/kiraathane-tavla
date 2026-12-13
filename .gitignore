@@ -21,3 +21,5 @@ ios/
 !apps/mobile/ios/.gitkeep
 .agents/
 tavla-kulubu-main.zip
+test-results/
+playwright-report/

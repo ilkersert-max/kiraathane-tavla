@@ -13,7 +13,8 @@
   "scripts": {
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
-    "test:engine": "npm run test -w @tavla/engine"
+    "test:engine": "npm run test -w @tavla/engine",
+    "test:e2e": "npm run test -w @tavla/e2e"
   },
   "devDependencies": {
     "typescript": "~6.0.3"

@@ -9,7 +9,13 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { SCENARIOS } from "@tavla/engine";
+import type { ComponentProps } from "react";
+import {
+  SCENARIOS,
+  dailyPuzzleSet,
+  dateKeyOf,
+  type ScenarioPreset,
+} from "@tavla/engine";
 import { colors, fonts, iconSize, spacing } from "../src/theme";
 
 const SCENARIO_ICONS = ["anchor", "timer-sand", "flash"] as const;
@@ -22,7 +28,20 @@ export default function PuzzlesScreen() {
   const dayOfYear = Math.floor(
     (now.getTime() - new Date(now.getFullYear(), 0, 0).getTime()) / 86400000,
   );
-  const featured = SCENARIOS[dayOfYear % SCENARIOS.length]!;
+  // Günlük set: tarihten tohumlanan dinamik pozisyonlar (kolay/orta) +
+  // günün usta (zor) bulmacası; üçüncü kart günün klasik pozisyonu.
+  const daily = dailyPuzzleSet(dateKeyOf(now));
+  const featured = daily.featured;
+  const classic = SCENARIOS[dayOfYear % SCENARIOS.length]!;
+  type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
+  const listItems: { scenario: ScenarioPreset; icon: IconName }[] = [
+    { scenario: daily.easy, icon: "leaf" },
+    { scenario: daily.medium, icon: "sword" },
+    {
+      scenario: classic,
+      icon: SCENARIO_ICONS[dayOfYear % SCENARIO_ICONS.length]!,
+    },
+  ];
   return (
     <SafeAreaView style={styles.screen} edges={["left", "right", "bottom"]}>
       <ScrollView
@@ -33,8 +52,8 @@ export default function PuzzlesScreen() {
         </Text>
         {!compact ? (
           <Text style={styles.subtitle}>
-            Efsane maçlardan kritik anlar. Verilen zarla en iyi hamleyi bul,
-            hamlen anında puanlanır.
+            Her gün yenilenen usta pozisyonları. Verilen zarla en iyi hamleyi
+            bul, hamlen anında puanlanır.
           </Text>
         ) : null}
         <View style={[styles.card, styles.featuredCard, compact && styles.cardCompact]}>
@@ -75,12 +94,12 @@ export default function PuzzlesScreen() {
             <Text style={styles.buttonText}>Çözmeye Başla</Text>
           </Pressable>
         </View>
-        {SCENARIOS.map((s, i) => (
+        {listItems.map(({ scenario: s, icon }) => (
           <View key={s.id} style={[styles.card, compact && styles.cardCompact]}>
             <View style={styles.cardRow}>
               <View style={[styles.cardIcon, compact && styles.cardIconCompact]}>
                 <MaterialCommunityIcons
-                  name={SCENARIO_ICONS[i % SCENARIO_ICONS.length]!}
+                  name={icon}
                   size={compact ? 20 : iconSize.md}
                   color={colors.onPrimary}
                   accessible={false}

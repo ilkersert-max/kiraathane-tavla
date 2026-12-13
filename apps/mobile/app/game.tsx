@@ -468,7 +468,7 @@ export default function GameScreen() {
   useEffect(() => {
     navigation.setOptions({
       headerRight: () => (
-        <Pressable
+        <Pressable accessibilityRole="button"
           onPress={toggleSound}
           hitSlop={10}
           style={styles.headerSoundButton}
@@ -1301,7 +1301,7 @@ export default function GameScreen() {
       <View style={[styles.container, isWideLayout && styles.containerWide]}>
         {!isWideLayout && !showSideRail ? (
           <View style={styles.topBar}>
-            <Pressable
+            <Pressable accessibilityRole="button"
               onPress={() => goBackSafe()}
               hitSlop={10}
               style={styles.iconButton}
@@ -1314,7 +1314,7 @@ export default function GameScreen() {
               />
             </Pressable>
             <Text style={styles.topBarTitle}>{screenTitle}</Text>
-            <Pressable
+            <Pressable accessibilityRole="button"
               onPress={toggleSound}
               hitSlop={10}
               style={styles.iconButton}
@@ -1326,7 +1326,7 @@ export default function GameScreen() {
                 color={colors.cream}
               />
             </Pressable>
-            <Pressable
+            <Pressable accessibilityRole="button"
               onPress={() => {
                 setBoardFlipped((v) => !v);
                 setSelectedFrom(null);
@@ -1346,7 +1346,7 @@ export default function GameScreen() {
         <View style={[styles.sideColumn, isWideLayout && styles.sideColumnWide]}>
         {isWideLayout ? (
           <View style={styles.topBar}>
-            <Pressable
+            <Pressable accessibilityRole="button"
               onPress={() => goBackSafe()}
               hitSlop={10}
               style={styles.iconButton}
@@ -1359,7 +1359,7 @@ export default function GameScreen() {
               />
             </Pressable>
             <Text style={styles.topBarTitle}>{screenTitle}</Text>
-            <Pressable
+            <Pressable accessibilityRole="button"
               onPress={toggleSound}
               hitSlop={10}
               style={styles.iconButton}
@@ -1371,7 +1371,7 @@ export default function GameScreen() {
                 color={colors.cream}
               />
             </Pressable>
-            <Pressable
+            <Pressable accessibilityRole="button"
               onPress={() => {
                 setBoardFlipped((v) => !v);
                 setSelectedFrom(null);
@@ -1590,7 +1590,7 @@ export default function GameScreen() {
                   : `Sen ${score.white} — ${score.black} Bot`}
               </Text>
               {phase === "game-over" ? (
-                <Pressable
+                <Pressable accessibilityRole="button"
                   style={styles.primaryButton}
                   onPress={() => startGame(gameNumber + 1)}
                 >
@@ -1598,10 +1598,10 @@ export default function GameScreen() {
                 </Pressable>
               ) : (
                 <>
-                  <Pressable style={styles.primaryButton} onPress={startMatch}>
+                  <Pressable accessibilityRole="button" style={styles.primaryButton} onPress={startMatch}>
                     <Text style={styles.primaryButtonText}>Yeni Maç</Text>
                   </Pressable>
-                  <Pressable
+                  <Pressable accessibilityRole="button"
                     style={styles.secondaryButton}
                     onPress={() => goBackSafe()}
                   >
@@ -1624,7 +1624,7 @@ export default function GameScreen() {
             ]}
           >
             <View style={styles.railTopRow}>
-              <Pressable
+              <Pressable accessibilityRole="button"
                 onPress={() => goBackSafe()}
                 hitSlop={10}
                 style={styles.iconButton}
@@ -1636,7 +1636,7 @@ export default function GameScreen() {
                   color={colors.cream}
                 />
               </Pressable>
-              <Pressable
+              <Pressable accessibilityRole="button"
                 onPress={toggleSound}
                 hitSlop={10}
                 style={styles.iconButton}
@@ -1648,7 +1648,7 @@ export default function GameScreen() {
                   color={colors.cream}
                 />
               </Pressable>
-              <Pressable
+              <Pressable accessibilityRole="button"
                 onPress={() => {
                   setBoardFlipped((v) => !v);
                   setSelectedFrom(null);
@@ -1724,7 +1724,7 @@ export default function GameScreen() {
                 config.cubeEnabled &&
                 !cubeOffered &&
                 canDouble(cube, "white") ? (
-                  <Pressable
+                  <Pressable accessibilityRole="button"
                     onPress={offerCube}
                     accessibilityLabel="Zarı katla"
                     style={({ pressed }) => [
@@ -1743,7 +1743,7 @@ export default function GameScreen() {
                     </Text>
                   </Pressable>
                 ) : null}
-                <Pressable
+                <Pressable accessibilityRole="button"
                   disabled={!!turnCtx}
                   style={({ pressed }) => [
                     styles.primaryButton,
@@ -1764,7 +1764,7 @@ export default function GameScreen() {
             ) : null}
             {phase === "human-move" ? (
               <>
-                <Pressable
+                <Pressable accessibilityRole="button"
                   disabled={!turnCtx || turnCtx.steps.length === 0}
                   style={({ pressed }) => [
                     styles.secondaryButton,
@@ -1782,7 +1782,7 @@ export default function GameScreen() {
                   />
                   <Text style={styles.secondaryButtonText}>Geri Al</Text>
                 </Pressable>
-                <Pressable
+                <Pressable accessibilityRole="button"
                   onPress={() => setShowGhost((v) => !v)}
                   accessibilityState={{ selected: showGhost }}
                   style={({ pressed }) => [
@@ -1806,7 +1806,7 @@ export default function GameScreen() {
             {(phase === "human-roll" || phase === "human-move") &&
             gameMode !== "scenario" ? (
               <>
-                <Pressable
+                <Pressable accessibilityRole="button"
                   onPress={resign}
                   style={({ pressed }) => [
                     styles.secondaryButton,
@@ -1823,7 +1823,7 @@ export default function GameScreen() {
                     Teslim Ol
                   </Text>
                 </Pressable>
-                <Pressable
+                <Pressable accessibilityRole="button"
                   onPress={startMatch}
                   accessibilityLabel="Yeni maç başlat"
                   style={({ pressed }) => [
@@ -1853,7 +1853,7 @@ export default function GameScreen() {
             <Text style={styles.panelText}>
               Oyuna başlamak için giriş yap ya da misafir devam et.
             </Text>
-            <Pressable
+            <Pressable accessibilityRole="button"
               style={({ pressed }) => [
                 styles.primaryButton,
                 pressed && styles.pressed,
@@ -1862,7 +1862,7 @@ export default function GameScreen() {
             >
               <Text style={styles.primaryButtonText}>Misafir Devam Et</Text>
             </Pressable>
-            <Pressable
+            <Pressable accessibilityRole="button"
               style={({ pressed }) => [
                 styles.secondaryButton,
                 pressed && styles.pressed,
@@ -1880,7 +1880,7 @@ export default function GameScreen() {
         {phase === "human-roll" && !showSideRail ? (
           <View style={styles.buttonRow}>
             {gameMode === "bot" && config.cubeEnabled && !cubeOffered && canDouble(cube, "white") ? (
-              <Pressable
+              <Pressable accessibilityRole="button"
                 onPress={offerCube}
                 accessibilityLabel="Zarı katla"
                 style={({ pressed }) => [
@@ -1900,7 +1900,7 @@ export default function GameScreen() {
                 </Text>
               </Pressable>
             ) : null}
-            <Pressable
+            <Pressable accessibilityRole="button"
               disabled={!!turnCtx}
               style={({ pressed }) => [
                 styles.primaryButton,
@@ -1927,7 +1927,7 @@ export default function GameScreen() {
           <View style={styles.controlsRow}>
             {phase === "human-move" ? (
               <>
-                <Pressable
+                <Pressable accessibilityRole="button"
                   disabled={!turnCtx || turnCtx.steps.length === 0}
                   style={({ pressed }) => [
                     styles.secondaryButton,
@@ -1946,7 +1946,7 @@ export default function GameScreen() {
                   />
                   <Text style={styles.secondaryButtonText}>Geri Al</Text>
                 </Pressable>
-                <Pressable
+                <Pressable accessibilityRole="button"
                   onPress={() => setShowGhost((v) => !v)}
                   accessibilityState={{ selected: showGhost }}
                   style={({ pressed }) => [
@@ -1968,7 +1968,7 @@ export default function GameScreen() {
                 </Pressable>
               </>
             ) : null}
-            <Pressable
+            <Pressable accessibilityRole="button"
               onPress={resign}
               style={({ pressed }) => [
                 styles.secondaryButton,
@@ -1986,7 +1986,7 @@ export default function GameScreen() {
                 Teslim Ol
               </Text>
             </Pressable>
-            <Pressable
+            <Pressable accessibilityRole="button"
               onPress={startMatch}
               accessibilityLabel="Yeni maç başlat"
               style={({ pressed }) => [
@@ -2012,13 +2012,13 @@ export default function GameScreen() {
               {lastGrade ? GRADE_LABELS[lastGrade] : "Tamamlandı"}
             </Text>
             <Text style={styles.panelText}>{scenario.objective}</Text>
-            <Pressable
+            <Pressable accessibilityRole="button"
               style={styles.primaryButton}
               onPress={() => loadScenario(scenario)}
             >
               <Text style={styles.primaryButtonText}>Tekrar Dene</Text>
             </Pressable>
-            <Pressable
+            <Pressable accessibilityRole="button"
               style={styles.secondaryButton}
               onPress={() => goBackSafe()}
             >

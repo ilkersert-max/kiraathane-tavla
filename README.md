@@ -14,7 +14,7 @@ apps/mobile        Expo Router uygulaması (2. increment'te scaffold edilecek)
 functions/         Firebase Cloud Functions - sunucu otoriter oyun mantığı
 packages/shared    Paylaşılan tipler + Zod şemaları (tahta, maç, kullanıcı)
 packages/engine    Saf kural motoru + bot AI + küp + Elo (birim testli)
-e2e/               Playwright E2E (ileride)
+e2e/               Playwright E2E — smoke (@smoke) + erişilebilirlik (@a11y), masaüstü/mobil
 ```
 
 ## Komutlar
@@ -24,6 +24,7 @@ npm install
 npm run typecheck   # tüm paketler
 npm test            # tüm paket testleri
 npm run test:engine # yalnızca motor testleri
+npm run test:e2e    # Playwright (dev sunucu otomatik başlar)
 ```
 
 PowerShell'de `npm.ps1` çalıştırma politikasına takılırsanız `npm.cmd` kullanın.

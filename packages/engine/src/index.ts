@@ -7,3 +7,4 @@ export * from "./rating";
 export * from "./ai";
 export * from "./evaluator";
 export * from "./scenarios";
+export * from "./puzzle-generator";

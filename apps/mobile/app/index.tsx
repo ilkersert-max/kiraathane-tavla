@@ -1,7 +1,7 @@
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+﻿import { MaterialCommunityIcons } from "@expo/vector-icons";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { router, type Href } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -11,15 +11,17 @@ import {
   View,
 } from "react-native";
 import { createInitialBoard, levelInfo, type Difficulty } from "@tavla/engine";
-import { TavlaBoard } from "../components/TavlaBoard";
+import { MenuStage } from "../components/MenuStage";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../src/AuthContext";
 import { useMissions } from "../src/missions";
+import { playDiceRollSounds, primeAudio } from "../src/diceSounds";
+import { loadSettings } from "../src/settings";
 import { useTheme, useThemedStyles } from "../src/ThemeContext";
-import { Hairline, ListRow, Meter, PrimaryButton, SectionLabel, StatBlock } from "../src/ui";
-import { fonts, radius, spacing, type Palette } from "../src/theme";
+import { Backdrop } from "../src/Backdrop";
+import { fonts, type Palette } from "../src/theme";
 
-/** Seçim şeridi: hap yok, aktif seçenek pirinç alt çizgiyle işaretlenir. */
+/** A-gece (Kulüp) ana menü: tahta sahne + alt kontrol paneli. */
 function Choice({
   label,
   options,
@@ -35,11 +37,9 @@ function Choice({
 }) {
   const styles = useThemedStyles(homeStyles);
   return (
-    <View style={styles.choiceRow}>
-      <Text style={[styles.choiceLabel, compact && styles.choiceLabelCompact]}>
-        {label}
-      </Text>
-      <View style={styles.choiceOptions}>
+    <View style={[styles.choiceRow, compact && styles.choiceRowCompact]}>
+      <Text style={styles.choiceLabel}>{label}</Text>
+      <View style={styles.seg}>
         {options.map((option) => {
           const active = option.value === value;
           return (
@@ -48,23 +48,15 @@ function Choice({
               onPress={() => onPick(option.value)}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
-              hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
               style={({ pressed }) => [
-                styles.choiceOption,
-                compact && styles.choiceOptionCompact,
+                styles.segBtn,
+                active && styles.segBtnActive,
                 pressed && styles.pressed,
               ]}
             >
-              <Text
-                style={[
-                  styles.choiceText,
-                  compact && styles.choiceTextCompact,
-                  active && styles.choiceTextActive,
-                ]}
-              >
+              <Text style={[styles.segText, active && styles.segTextActive]}>
                 {option.label}
               </Text>
-              <View style={[styles.choiceRule, active && styles.choiceRuleActive]} />
             </Pressable>
           );
         })}
@@ -77,13 +69,44 @@ function formatXp(value: number): string {
   return value.toLocaleString("tr-TR");
 }
 
+function ModeButton({
+  icon,
+  label,
+  badge,
+  onPress,
+}: {
+  icon: React.ComponentProps<typeof MaterialCommunityIcons>["name"];
+  label: string;
+  badge?: string;
+  onPress: () => void;
+}) {
+  const styles = useThemedStyles(homeStyles);
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.mode, pressed && styles.pressed]}
+    >
+      <View style={styles.modeIconWrap}>
+        <MaterialCommunityIcons name={icon} size={20} color={colors.goldBright} accessible={false} />
+        {badge ? (
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>{badge}</Text>
+          </View>
+        ) : null}
+      </View>
+      <Text style={styles.modeLabel} numberOfLines={1}>{label}</Text>
+    </Pressable>
+  );
+}
+
 export default function HomeScreen() {
   const { user, stats, continueAsGuest, logout, loading } = useAuth();
   const missions = useMissions();
   const { colors, mode, toggleMode } = useTheme();
   const styles = useThemedStyles(homeStyles);
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  // Kısa pencerelerde (örn. masaüstü tarayıcı) kompakt mod: tek sayfa, kaydırma yok
   const compact = windowHeight < 800;
   const initialBoard = createInitialBoard();
   const level = missions?.level ?? levelInfo(0);
@@ -93,139 +116,98 @@ export default function HomeScreen() {
     difficulty === "easy" ? "Kolay" : difficulty === "hard" ? "Zor" : "Orta";
   const played = stats.played;
   const winRate = played > 0 ? Math.round((stats.won / played) * 100) : 0;
+  const boardW = Math.min(windowWidth * 0.96, 520);
+  const boardH = boardW * 0.72;
+  const heroH = compact ? Math.max(150, windowHeight * 0.24) : Math.max(210, windowHeight * 0.31);
+  const [soundOn, setSoundOn] = useState(true);
+
+  useEffect(() => {
+    let alive = true;
+    void loadSettings()
+      .then((s) => {
+        if (alive) setSoundOn(s.soundEnabled);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const playBot = () => {
+    void primeAudio();
     router.push(`/game?difficulty=${difficulty}&points=${points}` as Href);
   };
 
   return (
     <SafeAreaView style={styles.screen} edges={["left", "right", "bottom"]}>
-      {/* Tahta silüeti: tema yalnızca arayüzü değiştirir, tahta aynı kalır */}
-      <View pointerEvents="none" style={styles.bgBoard}>
-        <View style={[styles.bgBoardInner, mode === "club" && styles.bgBoardInnerClub]}>
-          <TavlaBoard
-            board={initialBoard}
-            width={windowWidth}
-            height={windowWidth * 1.04}
-            selectedFrom={null}
-            destinations={[]}
-            onTap={() => {}}
-          />
-        </View>
-      </View>
-
+      <Backdrop />
       <Animated.View entering={FadeIn.duration(420)} style={styles.flex}>
         <ScrollView
           contentContainerStyle={[styles.container, compact && styles.containerCompact]}
           showsVerticalScrollIndicator={false}
+          bounces={false}
         >
-          {/* Künye */}
-          <View style={styles.masthead}>
-            <View style={styles.brandBlock}>
-              <Text style={[styles.brand, compact && styles.brandCompact]}>TAVLA</Text>
-              <View style={styles.brandMetaRow}>
-                <View style={styles.brandRule} />
-                <Text style={styles.brandMeta}>Kıraathane · 2026</Text>
-              </View>
+          <View style={styles.top}>
+            <View>
+              <Text style={[styles.logo, compact && styles.logoCompact]}>TAVLA</Text>
             </View>
-            <View style={styles.mastheadActions}>
+            <View style={styles.topActions}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={
-                  mode === "day" ? "Gece temasına geç" : "Gündüz temasına geç"
-                }
+                accessibilityLabel={mode === "day" ? "Gece temasına geç" : "Gündüz temasına geç"}
                 hitSlop={10}
                 onPress={toggleMode}
-                style={({ pressed }) => [styles.iconAction, pressed && styles.pressed]}
+                style={({ pressed }) => [styles.ic, pressed && styles.pressed]}
               >
                 <MaterialCommunityIcons
                   name={mode === "day" ? "weather-night" : "weather-sunny"}
-                  size={20}
+                  size={18}
                   color={colors.creamDim}
                   accessible={false}
                 />
               </Pressable>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Ayarlar"
+                accessibilityLabel="Çıkış yap"
                 hitSlop={10}
-                onPress={() => router.push("/settings" as Href)}
-                style={({ pressed }) => [styles.iconAction, pressed && styles.pressed]}
+                onPress={() => void logout()}
+                style={({ pressed }) => [styles.ic, pressed && styles.pressed]}
               >
-                <MaterialCommunityIcons
-                  name="tune-variant"
-                  size={20}
-                  color={colors.creamDim}
-                  accessible={false}
-                />
+                <MaterialCommunityIcons name="logout" size={18} color={colors.creamDim} accessible={false} />
               </Pressable>
-              {user ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Çıkış yap"
-                  hitSlop={10}
-                  onPress={() => void logout()}
-                  style={({ pressed }) => [styles.iconAction, pressed && styles.pressed]}
-                >
-                  <MaterialCommunityIcons
-                    name="logout"
-                    size={20}
-                    color={colors.creamDim}
-                    accessible={false}
-                  />
-                </Pressable>
-              ) : null}
             </View>
           </View>
 
-          <Hairline strong />
-
-          {/* Seviye & günün görevleri */}
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push("/missions" as Href)}
-            style={({ pressed }) => [
-              styles.levelStrip,
-              compact && styles.levelStripCompact,
-              pressed && styles.rowPressed,
-            ]}
+            style={({ pressed }) => [styles.xpRow, pressed && styles.pressed]}
           >
-            <View style={styles.levelGutter}>
-              <Text style={[styles.levelNumber, compact && styles.levelNumberCompact]}>
-                {level.level}
-              </Text>
-              <Text style={styles.levelTag}>Seviye</Text>
+            <Text style={styles.xpLevel}>Sv {level.level}</Text>
+            <Text style={styles.xpRank}>{level.rank}</Text>
+            <View style={styles.xpBar}>
+              <View style={[styles.xpFill, { width: `${Math.max(3, level.percent)}%` }]} />
             </View>
-            <View style={styles.levelMain}>
-              <View style={styles.levelTopRow}>
-                <Text style={[styles.rank, compact && styles.rankCompact]}>{level.rank}</Text>
-                <Text style={styles.levelMeta}>
-                  {`${formatXp(missions?.totalXp ?? 0)} XP`}
-                </Text>
-              </View>
-              <Meter percent={level.percent} height={4} tone={missions?.allDone ? "success" : "brass"} />
-              <View style={styles.levelFootRow}>
-                <Text style={styles.levelHint}>
-                  {`Sonraki seviyeye ${formatXp(level.toNext)} XP`}
-                </Text>
-                <Text style={styles.levelHintBrass}>
-                  {`Bugün ${missions?.completedCount ?? 0}/${missions?.missions.length ?? 3}`}
-                </Text>
-              </View>
-            </View>
-            <MaterialCommunityIcons
-              name="chevron-right"
-              size={18}
-              color={colors.creamDim}
-              accessible={false}
-            />
+            <Text style={styles.xpRemain}>{formatXp(level.toNext)} XP kaldı</Text>
           </Pressable>
 
-          <Hairline />
+          <View style={[styles.stage, { height: heroH }]}>
+            <View pointerEvents="none" style={styles.stageGlow} />
+            <MenuStage
+              board={initialBoard}
+              width={boardW}
+              height={boardH}
+              compact={compact}
+              soundOn={soundOn}
+            />
+          </View>
 
-          {/* Masa ayarları */}
-          <View style={[styles.setup, compact && styles.setupCompact]}>
-            <SectionLabel right={`${difficultyLabel} · ${points} puan`}>Masa</SectionLabel>
+          <View style={[styles.sheet, compact && styles.sheetCompact]}>
+            <View style={styles.sheetHead}>
+              <Text style={[styles.sheetTitle, compact && styles.sheetTitleCompact]}>Hızlı oyun</Text>
+              <Text style={styles.sheetSub}>{difficultyLabel} bot, {points} puanlık maç</Text>
+            </View>
+
             <Choice
               label="Bot"
               compact={compact}
@@ -240,109 +222,61 @@ export default function HomeScreen() {
             <Choice
               label="Puan"
               compact={compact}
-              options={[1, 3, 5, 7].map((p) => ({
-                value: String(p),
-                label: String(p),
-              }))}
+              options={[1, 3, 5, 7].map((p) => ({ value: String(p), label: String(p) }))}
               value={String(points)}
               onPick={(v) => setPoints(Number(v))}
             />
-          </View>
 
-          <PrimaryButton
-            title="Hızlı Oyun"
-            subtitle={`${difficultyLabel} bot · ${points} puanlık maç`}
-            icon="dice-multiple-outline"
-            compact={compact}
-            onPress={playBot}
-          />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Hızlı Oyun"
+              onPress={playBot}
+              style={({ pressed }) => [styles.playBtn, compact && styles.playBtnCompact, pressed && styles.playPressed]}
+            >
+              <Text style={styles.playBtnText}>Hızlı Oyun</Text>
+            </Pressable>
 
-          {/* Modlar */}
-          <View style={[styles.menu, compact && styles.menuCompact]}>
-            <ListRow
-              icon="account-group-outline"
-              title="İki Kişilik"
-              subtitle="Aynı cihazda karşılıklı"
-              compact={compact}
-              onPress={() => router.push(`/game?mode=local&points=${points}` as Href)}
-            />
-            <ListRow
-              icon="puzzle-outline"
-              title="Usta Pozisyonları"
-              subtitle="Her gün yenilenen pozisyonlar"
-              compact={compact}
-              divider
-              onPress={() => router.push("/puzzles" as Href)}
-            />
-            <ListRow
-              icon="medal-outline"
-              title="Ustalık Görevleri"
-              subtitle="Günlük üç görev, XP kazan"
-              value={`${missions?.completedCount ?? 0}/${missions?.missions.length ?? 3}`}
-              compact={compact}
-              divider
-              onPress={() => router.push("/missions" as Href)}
-            />
-            <ListRow
-              icon="cog-outline"
-              title="Ayarlar"
-              subtitle="Ses · titreşim · görünüm"
-              compact={compact}
-              divider
-              onPress={() => router.push("/settings" as Href)}
-            />
-          </View>
-
-          {/* Oyuncu */}
-          {loading ? (
-            <Text style={styles.dim}>Yükleniyor…</Text>
-          ) : user ? (
-            <View style={[styles.playerBlock, compact && styles.playerBlockCompact]}>
-              <View style={styles.playerRow}>
-                <View style={[styles.playerAvatar, compact && styles.playerAvatarCompact]}>
-                  <Text style={styles.playerInitial}>
-                    {user.displayName.trim().charAt(0).toLocaleUpperCase("tr-TR") || "?"}
-                  </Text>
-                </View>
-                <View style={styles.playerTexts}>
-                  <Text style={[styles.playerName, compact && styles.playerNameCompact]}>
-                    {user.displayName}
-                  </Text>
-                  <Text style={styles.playerMeta} numberOfLines={1}>
-                    {user.guest ? "Misafir hesabı · bu cihazda" : user.email}
-                  </Text>
-                </View>
-                <View style={styles.playerStats}>
-                  <StatBlock label="Maç" value={stats.played} align="center" compact={compact} />
-                  <StatBlock label="Galibiyet" value={stats.won} align="center" compact={compact} />
-                  <StatBlock label="Oran" value={`%${winRate}`} align="center" compact={compact} />
-                </View>
-              </View>
-            </View>
-          ) : (
-            <View style={styles.menu}>
-              <ListRow
-                icon="login"
-                title="Giriş Yap"
-                subtitle="E-posta ve şifre ile"
-                compact={compact}
-                divider
-                onPress={() => router.push("/auth" as Href)}
+            <View style={styles.modes}>
+              <ModeButton
+                icon="account-multiple-outline"
+                label="İki Kişilik"
+                onPress={() => router.push(`/game?mode=local&points=${points}` as Href)}
               />
-              <ListRow
-                icon="account-outline"
-                title="Misafir Devam Et"
-                subtitle="Hemen oyna, skorlar cihazda kalsın"
-                compact={compact}
-                divider
-                onPress={() => void continueAsGuest()}
+              <ModeButton
+                icon="puzzle-outline"
+                label="Usta Pozisyonları"
+                onPress={() => router.push("/puzzles" as Href)}
+              />
+              <ModeButton
+                icon="medal-outline"
+                label="Ustalık Görevleri"
+                badge={`${missions?.completedCount ?? 0}/${missions?.missions.length ?? 3}`}
+                onPress={() => router.push("/missions" as Href)}
+              />
+              <ModeButton
+                icon="cog-outline"
+                label="Ayarlar"
+                onPress={() => router.push("/settings" as Href)}
               />
             </View>
-          )}
 
-          <Text style={[styles.footer, compact && styles.footerCompact]}>
-            Tavla v0.1.0 · Çevrimiçi modlar yakında
-          </Text>
+            <View style={styles.footerRow}>
+              {loading ? (
+                <Text style={styles.footerText}>Yükleniyor…</Text>
+              ) : user ? (
+                <>
+                  <Text style={styles.footerText} numberOfLines={1}>
+                    {user.displayName}{user.guest ? " · Misafir" : ""}
+                  </Text>
+                  <Text style={styles.footerText}>Maç {played} · Galibiyet {stats.won} · %{winRate}</Text>
+                </>
+              ) : (
+                <Pressable accessibilityRole="button" onPress={() => void continueAsGuest()}>
+                  <Text style={styles.footerLink}>Misafir Devam Et</Text>
+                </Pressable>
+              )}
+            </View>
+          </View>
         </ScrollView>
       </Animated.View>
     </SafeAreaView>
@@ -353,208 +287,175 @@ const homeStyles = (colors: Palette) =>
   StyleSheet.create({
     flex: { flex: 1 },
     screen: { flex: 1, backgroundColor: colors.bg },
-    bgBoard: {
-      position: "absolute",
-      left: 0,
-      right: 0,
-      top: 0,
-      bottom: 0,
-      overflow: "hidden",
-    },
-    bgBoardInner: {
-      opacity: 0.1,
-      transform: [{ scale: 1.18 }, { translateY: -32 }],
-    },
-    bgBoardInnerClub: { opacity: 0.13 },
     container: {
-      paddingTop: 18,
-      paddingBottom: 16,
-      paddingHorizontal: 22,
-      gap: 12,
+      paddingTop: 14,
+      paddingBottom: 14,
+      paddingHorizontal: 16,
+      gap: 10,
       width: "100%",
-      maxWidth: 620,
+      maxWidth: 560,
       alignSelf: "center",
+      flexGrow: 1,
     },
-    containerCompact: { paddingTop: 10, paddingBottom: 8, gap: 8 },
-    masthead: {
-      flexDirection: "row",
-      alignItems: "flex-start",
-      justifyContent: "space-between",
-      gap: spacing.md,
-    },
-    brandBlock: { gap: 2 },
-    brand: {
+    containerCompact: { paddingTop: 8, paddingBottom: 8, gap: 6 },
+    top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+    logo: {
       color: colors.cream,
       fontFamily: fonts.heading,
       fontSize: 36,
       lineHeight: 38,
-      letterSpacing: 8,
+      letterSpacing: 6,
     },
-    brandCompact: { fontSize: 27, lineHeight: 29, letterSpacing: 6 },
-    brandMetaRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-    brandRule: { width: 22, height: 2, backgroundColor: colors.gold },
-    brandMeta: {
-      color: colors.creamDim,
-      fontFamily: fonts.bodySemi,
-      fontSize: 9,
-      letterSpacing: 2,
-      textTransform: "uppercase",
-    },
-    mastheadActions: { flexDirection: "row", alignItems: "center", gap: 2 },
-    iconAction: {
-      width: 36,
-      height: 36,
+    logoCompact: { fontSize: 28, lineHeight: 30, letterSpacing: 4 },
+    topActions: { flexDirection: "row", gap: 6 },
+    ic: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
       alignItems: "center",
       justifyContent: "center",
-      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.hairline,
+      backgroundColor: "rgba(255,255,255,0.04)",
     },
-    levelStrip: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 14,
-      paddingVertical: 2,
+    xpRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+    xpLevel: { color: colors.cream, fontFamily: fonts.heading, fontSize: 20, lineHeight: 22 },
+    xpRank: { color: colors.creamDim, fontFamily: fonts.bodySemi, fontSize: 12 },
+    xpBar: {
+      flex: 1,
+      height: 5,
+      borderRadius: 9,
+      backgroundColor: "rgba(255,255,255,0.08)",
+      overflow: "hidden",
     },
-    levelStripCompact: { paddingVertical: 0, gap: 10 },
-    levelGutter: {
-      flexDirection: "row",
-      alignItems: "baseline",
-      gap: 6,
-      paddingRight: 14,
-      borderRightWidth: 1,
-      borderRightColor: colors.hairline,
-      alignSelf: "stretch",
-    },
-    levelNumber: {
-      color: colors.cream,
-      fontFamily: fonts.heading,
-      fontSize: 42,
-      lineHeight: 46,
-      fontVariant: ["tabular-nums"],
-    },
-    levelNumberCompact: { fontSize: 34, lineHeight: 38 },
-    levelTag: {
-      color: colors.goldBright,
-      fontFamily: fonts.bodyBold,
-      fontSize: 8,
-      letterSpacing: 1.6,
-      textTransform: "uppercase",
-      paddingBottom: 6,
-    },
-    levelMain: { flex: 1, gap: 5 },
-    levelTopRow: {
-      flexDirection: "row",
-      alignItems: "baseline",
-      justifyContent: "space-between",
-      gap: 8,
-    },
-    rank: {
-      color: colors.cream,
-      fontFamily: fonts.heading,
-      fontSize: 21,
-      lineHeight: 23,
-    },
-    rankCompact: { fontSize: 18, lineHeight: 20 },
-    levelMeta: {
-      color: colors.goldBright,
-      fontFamily: fonts.bodyBold,
-      fontSize: 11,
-      letterSpacing: 0.4,
-      fontVariant: ["tabular-nums"],
-    },
-    levelFootRow: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "baseline",
-      gap: 8,
-    },
-    levelHint: {
+    xpFill: { height: "100%", borderRadius: 9, backgroundColor: colors.gold },
+    xpRemain: {
       color: colors.creamDim,
       fontFamily: fonts.bodyMedium,
-      fontSize: 10,
+      fontSize: 11,
       fontVariant: ["tabular-nums"],
     },
-    levelHintBrass: {
-      color: colors.goldBright,
-      fontFamily: fonts.bodyBold,
-      fontSize: 10,
-      fontVariant: ["tabular-nums"],
+    stage: { alignItems: "center", justifyContent: "center", overflow: "visible" },
+    stageGlow: {
+      position: "absolute",
+      width: "70%",
+      height: "45%",
+      bottom: "8%",
+      borderRadius: 999,
+      backgroundColor: colors.gold,
+      opacity: 0.16,
+      transform: [{ scaleY: 0.45 }],
     },
-    setup: { gap: 4 },
-    setupCompact: { gap: 2 },
-    choiceRow: {
+    sheet: {
+      borderRadius: 28,
+      padding: 16,
+      paddingBottom: 12,
+      backgroundColor: colors.panel,
+      borderWidth: 1,
+      borderColor: colors.hairline,
+      gap: 10,
+      shadowColor: "#000",
+      shadowOpacity: 0.45,
+      shadowRadius: 28,
+      shadowOffset: { width: 0, height: -10 },
+      elevation: 12,
+    },
+    sheetCompact: { padding: 12, paddingBottom: 10, gap: 8, borderRadius: 22 },
+    sheetHead: { gap: 2 },
+    sheetTitle: { color: colors.cream, fontFamily: fonts.heading, fontSize: 34, lineHeight: 36 },
+    sheetTitleCompact: { fontSize: 28, lineHeight: 30 },
+    sheetSub: { color: colors.creamDim, fontFamily: fonts.bodyMedium, fontSize: 12 },
+    choiceRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+    choiceRowCompact: { gap: 8 },
+    choiceLabel: { width: 40, color: colors.creamDim, fontFamily: fonts.bodySemi, fontSize: 13 },
+    seg: {
+      flex: 1,
       flexDirection: "row",
+      padding: 3,
+      borderRadius: 12,
+      backgroundColor: "rgba(0,0,0,0.35)",
+      borderWidth: 1,
+      borderColor: colors.hairline,
+      gap: 3,
+    },
+    segBtn: {
+      flex: 1,
+      minHeight: 36,
+      borderRadius: 9,
       alignItems: "center",
-      gap: 12,
+      justifyContent: "center",
+      paddingVertical: 7,
     },
-    choiceLabel: {
-      width: 46,
-      color: colors.creamDim,
-      fontFamily: fonts.bodySemi,
-      fontSize: 12,
+    segBtnActive: { backgroundColor: colors.gold },
+    segText: { color: colors.creamDim, fontFamily: fonts.bodySemi, fontSize: 13 },
+    segTextActive: { color: colors.onPrimary, fontFamily: fonts.bodyBold },
+    playBtn: {
+      marginTop: 2,
+      minHeight: 52,
+      borderRadius: 16,
+      backgroundColor: colors.gold,
+      alignItems: "center",
+      justifyContent: "center",
+      paddingVertical: 14,
+      shadowColor: colors.gold,
+      shadowOpacity: 0.35,
+      shadowRadius: 18,
+      shadowOffset: { width: 0, height: 8 },
     },
-    choiceLabelCompact: { width: 40, fontSize: 11 },
-    choiceOptions: { flex: 1, flexDirection: "row", gap: 16 },
-    choiceOption: {
-      paddingTop: 8,
-      paddingBottom: 5,
-      minHeight: 40,
-      justifyContent: "flex-end",
-      gap: 5,
+    playBtnCompact: { minHeight: 46, paddingVertical: 11 },
+    playPressed: { opacity: 0.9, transform: [{ scale: 0.99 }] },
+    playBtnText: {
+      color: colors.onPrimary,
+      fontFamily: fonts.bodyBold,
+      fontSize: 17,
+      letterSpacing: 0.2,
     },
-    choiceOptionCompact: { paddingTop: 4, paddingBottom: 4, minHeight: 32, gap: 4 },
-    choiceText: {
-      color: colors.creamDim,
-      fontFamily: fonts.bodySemi,
-      fontSize: 13,
+    modes: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      gap: 6,
+      borderTopWidth: 1,
+      borderTopColor: colors.hairline,
+      paddingTop: 10,
+      marginTop: 2,
     },
-    choiceTextCompact: { fontSize: 12 },
-    choiceTextActive: { color: colors.cream, fontFamily: fonts.bodyBold },
-    choiceRule: { height: 2, borderRadius: 1, backgroundColor: "transparent" },
-    choiceRuleActive: { backgroundColor: colors.gold },
-    menu: { gap: 0 },
-    menuCompact: { gap: 0 },
-    playerBlock: { gap: 4 },
-    playerBlockCompact: { gap: 2 },
-    playerRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-    playerAvatar: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: colors.panelLight,
+    mode: { flex: 1, alignItems: "center", gap: 6, minHeight: 56 },
+    modeIconWrap: {
+      width: 42,
+      height: 42,
+      borderRadius: 14,
+      backgroundColor: "rgba(217,178,90,0.14)",
       borderWidth: 1,
       borderColor: colors.hairline,
       alignItems: "center",
       justifyContent: "center",
     },
-    playerAvatarCompact: { width: 34, height: 34, borderRadius: 17 },
-    playerInitial: {
-      color: colors.cream,
-      fontFamily: fonts.heading,
-      fontSize: 20,
+    modeLabel: { color: colors.creamDim, fontFamily: fonts.bodyMedium, fontSize: 11, textAlign: "center" },
+    badge: {
+      position: "absolute",
+      top: -5,
+      right: -10,
+      backgroundColor: colors.gold,
+      borderRadius: 999,
+      paddingHorizontal: 5,
+      paddingVertical: 1,
+      minWidth: 22,
+      alignItems: "center",
     },
-    playerTexts: { flex: 1, gap: 1 },
-    playerName: {
-      color: colors.cream,
-      fontFamily: fonts.bodySemi,
-      fontSize: 14,
+    badgeText: { color: colors.onPrimary, fontFamily: fonts.bodyBold, fontSize: 9 },
+    footerRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: 8,
+      flexWrap: "wrap",
     },
-    playerNameCompact: { fontSize: 13 },
-    playerMeta: {
-      color: colors.creamDim,
-      fontFamily: fonts.body,
-      fontSize: 11,
+    footerText: { color: colors.creamDim, fontFamily: fonts.body, fontSize: 10 },
+    footerLink: {
+      color: colors.goldBright,
+      fontFamily: fonts.bodyBold,
+      fontSize: 12,
+      textDecorationLine: "underline",
     },
-    playerStats: { flexDirection: "row", gap: 14 },
-    dim: { color: colors.creamDim, fontFamily: fonts.body, fontSize: 12 },
-    footer: {
-      color: colors.creamDim,
-      fontSize: 10,
-      letterSpacing: 0.6,
-      fontFamily: fonts.body,
-      textAlign: "center",
-      marginTop: 2,
-    },
-    footerCompact: { fontSize: 9 },
-    pressed: { opacity: 0.8 },
-    rowPressed: { opacity: 0.75 },
+    pressed: { opacity: 0.82 },
   });

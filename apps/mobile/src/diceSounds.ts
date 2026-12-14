@@ -12,6 +12,7 @@ let checkerPlayer: AudioPlayer | null = null;
 let hitPlayer: AudioPlayer | null = null;
 let winPlayer: AudioPlayer | null = null;
 let timers: ReturnType<typeof setTimeout>[] = [];
+let primed = false;
 
 export function initDiceSounds() {
   if (shake) return;
@@ -24,6 +25,35 @@ export function initDiceSounds() {
     winPlayer = createAudioPlayer(require("../assets/sounds/win.wav"));
   } catch {
     // ses kullanılamıyorsa oyun sessiz devam eder
+  }
+}
+
+/**
+ * İlk kullanıcı etkileşiminde ses motorunu hazırlar (web autoplay kilidi).
+ * Sessizce oynatıp durdurur; başarısızsa oyun sessiz devam eder.
+ */
+export async function primeAudio(): Promise<void> {
+  if (primed) return;
+  primed = true;
+  initDiceSounds();
+  const player = shake;
+  if (!player) return;
+  try {
+    const prevVolume = player.volume ?? 1;
+    player.volume = 0;
+    await player.seekTo(0);
+    player.play();
+    setTimeout(() => {
+      try {
+        player.pause();
+        void player.seekTo(0);
+        player.volume = prevVolume;
+      } catch {
+        /* yoksay */
+      }
+    }, 40);
+  } catch {
+    /* yoksay */
   }
 }
 

@@ -38,6 +38,8 @@ interface TavlaBoardProps {
   destinations: number[];
   /** Siyah bakışı: tablo izleyiciye göre çevrilir (çevrimiçi/yerel siyah oyuncu). */
   flipped?: boolean;
+  /** Menü sahnesi gibi dekoratif kullanımda sayı katmanını gizler. */
+  decorative?: boolean;
   onTap: (target: TapTarget) => void;
 }
 
@@ -114,6 +116,7 @@ export function TavlaBoard({
   selectedFrom,
   destinations,
   flipped = false,
+  decorative = false,
   onTap,
 }: TavlaBoardProps) {
   const layout = useMemo(
@@ -845,6 +848,7 @@ export function TavlaBoard({
       </GestureDetector>
 
       {/* Puan numaraları: üçgen uçlarının boş alanlarında */}
+      {decorative ? null : (
       <View
         pointerEvents="none"
         style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }}
@@ -963,6 +967,7 @@ export function TavlaBoard({
           </Text>
         ) : null}
       </View>
+      )}
     </View>
   );
 }

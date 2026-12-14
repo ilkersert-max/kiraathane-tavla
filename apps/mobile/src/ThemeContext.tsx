@@ -27,7 +27,8 @@ interface ThemeContextValue {
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [mode, setModeState] = useState<ThemeMode>("day");
+  // Varsayılan: kullanıcı tercihi "Gece" (Kulüp).
+  const [mode, setModeState] = useState<ThemeMode>("club");
 
   useEffect(() => {
     let alive = true;

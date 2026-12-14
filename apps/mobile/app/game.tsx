@@ -73,6 +73,7 @@ import {
   playDiceRollSounds,
   playHitSound,
   playWinSound,
+  primeAudio,
 } from "../src/diceSounds";
 import { GhostMove } from "../components/GhostMove";
 import {
@@ -542,6 +543,7 @@ export default function GameScreen() {
   /** Zar atış animasyonunu başlat (yüzler döner, inişte sekme olur). */
   const triggerRollAnimation = (duration = 600, player: "human" | "bot" = "human") => {
     setDiceRolling(true);
+    void primeAudio();
     playDiceRollSounds(soundOnRef.current);
     if (player === "human") setHumanRollId((id) => id + 1);
     else setBotRollId((id) => id + 1);
@@ -733,7 +735,8 @@ export default function GameScreen() {
   };
 
   const triggerFlyers = (fromBoard: BoardState, step: MoveStep) => {
-    const duration = reduceMotionRef.current ? 130 : 380;
+    const reduced = reduceMotionRef.current;
+    const duration = reduced ? 130 : 420;
     const size = boardLayout.checkerR * 2;
     const src = sourceCenter(fromBoard, step.from, step.player);
     const dst = destCenter(fromBoard, step);
@@ -767,8 +770,8 @@ export default function GameScreen() {
         y2: barPos.y - size / 2,
         size,
         spin: true,
-        delay: reduceMotionRef.current ? 60 : 280,
-        duration: reduceMotionRef.current ? 180 : 560,
+        delay: reduced ? 60 : 180,
+        duration: reduced ? 180 : 560,
       });
     }
     const ids = pieces.map((p) => p.id);
@@ -1608,7 +1611,7 @@ export default function GameScreen() {
             : null}
           <FlyingCheckers
             pieces={flyers}
-            duration={reduceMotionRef.current ? 130 : 380}
+            duration={reduceMotionRef.current ? 130 : 420}
           />
           <Confetti
             active={phase === "game-over" || phase === "match-over"}

@@ -28,14 +28,14 @@ test.describe("Ayarlar", () => {
         .getByTestId("settings-screen")
         .evaluate((el) => getComputedStyle(el).backgroundColor);
 
-    // Varsayılan gündüz teması: krem zemin.
+    // Varsayılan A-gece (Kulüp) teması: ceviz zemin.
+    await expect.poll(background).toBe("rgb(27, 17, 10)");
+
+    await page.getByRole("button", { name: "Gündüz" }).click();
+    // Gündüz teması: krem zemin.
     await expect.poll(background).toBe("rgb(244, 235, 217)");
 
-    await page.getByRole("button", { name: "Kulüp" }).click();
-    // Gece teması: ceviz zemin.
-    await expect.poll(background).toBe("rgb(23, 16, 9)");
-
     await page.reload();
-    await expect.poll(background).toBe("rgb(23, 16, 9)");
+    await expect.poll(background).toBe("rgb(244, 235, 217)");
   });
 });

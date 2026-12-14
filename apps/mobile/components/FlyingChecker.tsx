@@ -130,7 +130,7 @@ function FlyerPieceView({
       piece.delay ?? 0,
       withTiming(1, {
         duration: pieceDuration,
-        easing: Easing.out(Easing.cubic),
+        easing: Easing.bezier(0.16, 1, 0.3, 1),
       }),
     );
   }, [piece.delay, pieceDuration, t]);
@@ -151,18 +151,20 @@ function FlyerPieceView({
 
   const style = useAnimatedStyle(() => {
     const p = t.value;
+    const lift = Math.sin(p * Math.PI);
+    const land = interpolate(p, [0, 0.82, 1], [0, 0, 1]);
     return {
       transform: [
         { translateX: interpolate(p, [0, 1], [piece.x1, piece.x2]) },
         {
           translateY:
-            interpolate(p, [0, 1], [piece.y1, piece.y2]) -
-            Math.sin(p * Math.PI) * 30,
+            interpolate(p, [0, 1], [piece.y1, piece.y2]) - lift * (piece.spin ? 42 : 30),
         },
         {
-          rotate: `${piece.spin ? interpolate(p, [0, 1], [0, 320]) : 0}deg`,
+          rotate: `${piece.spin ? interpolate(p, [0, 1], [0, 360]) : interpolate(p, [0, 1], [0, 6])}deg`,
         },
-        { scale: 1 + Math.sin(p * Math.PI) * 0.18 },
+        { scaleX: 1 + lift * 0.12 - land * 0.06 },
+        { scaleY: 1 + lift * 0.18 - land * 0.04 },
       ],
     };
   });

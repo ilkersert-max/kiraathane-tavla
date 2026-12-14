@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import Animated, { FadeInDown } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { router, type Href } from "expo-router";
-import { useState, type ComponentProps } from "react";
+import { useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -10,167 +10,89 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { createInitialBoard, type Difficulty } from "@tavla/engine";
+import { createInitialBoard, levelInfo, type Difficulty } from "@tavla/engine";
 import { TavlaBoard } from "../components/TavlaBoard";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../src/AuthContext";
-import { colors, fonts, iconSize, spacing } from "../src/theme";
+import { useMissions } from "../src/missions";
+import { useTheme, useThemedStyles } from "../src/ThemeContext";
+import { Hairline, ListRow, Meter, PrimaryButton, SectionLabel, StatBlock } from "../src/ui";
+import { fonts, radius, spacing, type Palette } from "../src/theme";
 
-type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
-
-function Segmented({
+/** Seçim şeridi: hap yok, aktif seçenek pirinç alt çizgiyle işaretlenir. */
+function Choice({
+  label,
   options,
   value,
   onPick,
-  compact = false,
+  compact,
 }: {
+  label: string;
   options: { value: string; label: string }[];
   value: string;
-  onPick: (v: string) => void;
+  onPick: (value: string) => void;
   compact?: boolean;
 }) {
+  const styles = useThemedStyles(homeStyles);
   return (
-    <View style={styles.segRow}>
-      {options.map((opt) => (
-        <Pressable
-          key={opt.value}
-          onPress={() => onPick(opt.value)}
-          accessibilityRole="button"
-          accessibilityState={{ selected: value === opt.value }}
-          hitSlop={{ top: 7, bottom: 7, left: 2, right: 2 }}
-          style={({ pressed }) => [
-            styles.segButton,
-            compact && styles.segButtonCompact,
-            value === opt.value && styles.segButtonActive,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text
-            numberOfLines={1}
-            style={[
-              styles.segText,
-              compact && styles.segTextCompact,
-              value === opt.value && styles.segTextActive,
-            ]}
-          >
-            {opt.label}
-          </Text>
-        </Pressable>
-      ))}
+    <View style={styles.choiceRow}>
+      <Text style={[styles.choiceLabel, compact && styles.choiceLabelCompact]}>
+        {label}
+      </Text>
+      <View style={styles.choiceOptions}>
+        {options.map((option) => {
+          const active = option.value === value;
+          return (
+            <Pressable
+              key={option.value}
+              onPress={() => onPick(option.value)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+              style={({ pressed }) => [
+                styles.choiceOption,
+                compact && styles.choiceOptionCompact,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.choiceText,
+                  compact && styles.choiceTextCompact,
+                  active && styles.choiceTextActive,
+                ]}
+              >
+                {option.label}
+              </Text>
+              <View style={[styles.choiceRule, active && styles.choiceRuleActive]} />
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }
 
-function MenuButton({
-  title,
-  subtitle,
-  onPress,
-  disabled,
-  primary,
-  icon,
-  compact = false,
-  tile = false,
-}: {
-  title: string;
-  subtitle?: string;
-  onPress?: () => void;
-  disabled?: boolean;
-  primary?: boolean;
-  icon?: IconName;
-  compact?: boolean;
-  tile?: boolean;
-}) {
-  return (
-    <Pressable
-      disabled={disabled}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ disabled: !!disabled }}
-      hitSlop={6}
-      style={({ pressed }) => [
-        styles.button,
-        tile && styles.buttonTile,
-        compact && (tile ? styles.buttonTileCompact : styles.buttonCompact),
-        primary ? styles.buttonPrimary : styles.buttonNormal,
-        disabled && styles.buttonDisabled,
-        pressed && !disabled && styles.buttonPressed,
-      ]}
-    >
-      {icon ? (
-        tile ? (
-          <View style={[styles.tileIconChip, compact && styles.tileIconChipCompact]}>
-            <MaterialCommunityIcons
-              name={icon}
-              size={compact ? 20 : 22}
-              color={primary ? colors.onPrimary : colors.goldBright}
-              accessible={false}
-            />
-          </View>
-        ) : (
-          <MaterialCommunityIcons
-            name={icon}
-            size={compact ? 20 : iconSize.md}
-            color={primary ? colors.onPrimary : colors.goldBright}
-            accessible={false}
-            style={styles.buttonIcon}
-          />
-        )
-      ) : null}
-      <View style={[styles.buttonTextWrap, tile && styles.buttonTextWrapTile]}>
-        <Text
-          style={[
-            styles.buttonTitle,
-            tile && styles.buttonTitleTile,
-            compact && styles.buttonTitleCompact,
-            primary && styles.buttonTitlePrimary,
-          ]}
-        >
-          {title}
-        </Text>
-        {subtitle && (!compact || primary) ? (
-          <Text
-            numberOfLines={tile ? 2 : undefined}
-            style={[
-              styles.buttonSubtitle,
-              tile && styles.buttonSubtitleTile,
-              primary && styles.buttonSubtitlePrimary,
-            ]}
-          >
-            {subtitle}
-          </Text>
-        ) : null}
-      </View>
-      {!disabled && !tile ? (
-        <MaterialCommunityIcons
-          name="chevron-right"
-          size={compact ? 20 : iconSize.md}
-          color={primary ? colors.onPrimary : colors.creamDim}
-          accessible={false}
-        />
-      ) : null}
-      {disabled ? <Text style={[styles.badge, tile && styles.badgeTile]}>Yakında</Text> : null}
-    </Pressable>
-  );
+function formatXp(value: number): string {
+  return value.toLocaleString("tr-TR");
 }
 
 export default function HomeScreen() {
   const { user, stats, continueAsGuest, logout, loading } = useAuth();
+  const missions = useMissions();
+  const { colors, mode, toggleMode } = useTheme();
+  const styles = useThemedStyles(homeStyles);
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   // Kısa pencerelerde (örn. masaüstü tarayıcı) kompakt mod: tek sayfa, kaydırma yok
   const compact = windowHeight < 800;
   const initialBoard = createInitialBoard();
-  const level =
-    stats.won >= 25
-      ? "Üstat"
-      : stats.won >= 10
-        ? "Usta"
-        : stats.won >= 3
-          ? "Oyuncu"
-          : "Çaylak";
+  const level = missions?.level ?? levelInfo(0);
   const [difficulty, setDifficulty] = useState<Difficulty>("medium");
   const [points, setPoints] = useState(3);
   const difficultyLabel =
     difficulty === "easy" ? "Kolay" : difficulty === "hard" ? "Zor" : "Orta";
+  const played = stats.played;
+  const winRate = played > 0 ? Math.round((stats.won / played) * 100) : 0;
 
   const playBot = () => {
     router.push(`/game?difficulty=${difficulty}&points=${points}` as Href);
@@ -178,9 +100,9 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={styles.screen} edges={["left", "right", "bottom"]}>
-      {/* Bulanık tahta silüeti arka planı */}
+      {/* Tahta silüeti: tema yalnızca arayüzü değiştirir, tahta aynı kalır */}
       <View pointerEvents="none" style={styles.bgBoard}>
-        <View style={styles.bgBoardInner}>
+        <View style={[styles.bgBoardInner, mode === "club" && styles.bgBoardInnerClub]}>
           <TavlaBoard
             board={initialBoard}
             width={windowWidth}
@@ -191,470 +113,448 @@ export default function HomeScreen() {
           />
         </View>
       </View>
-      <Animated.ScrollView
-        entering={FadeInDown.duration(550)}
-        contentContainerStyle={[styles.container, compact && styles.containerCompact]}
-      >
-        <View style={[styles.logoWrap, compact && styles.logoWrapCompact]}>
-          <View style={[styles.logoBadge, compact && styles.logoBadgeCompact]}>
-            <MaterialCommunityIcons
-              name="dice-multiple"
-              size={compact ? 18 : 22}
-              color={colors.onPrimary}
-              accessible={false}
-            />
-          </View>
-          <Text style={[styles.logo, compact && styles.logoCompact]}>TAVLA</Text>
-        </View>
-        {!compact ? (
-          <Text style={styles.tagline}>Her zarında heyecan, her hamlede strateji</Text>
-        ) : null}
 
-        {loading ? (
-          <Text style={styles.info}>Yükleniyor…</Text>
-        ) : user ? (
-          <View style={[styles.profileCard, compact && styles.profileCardCompact]}>
-            <View style={styles.profileRow}>
-              <View style={[styles.profileAvatar, compact && styles.profileAvatarCompact]}>
-                <MaterialCommunityIcons
-                  name={user.guest ? "account-outline" : "account"}
-                  size={compact ? 20 : 24}
-                  color={colors.onPrimary}
-                  accessible={false}
-                />
+      <Animated.View entering={FadeIn.duration(420)} style={styles.flex}>
+        <ScrollView
+          contentContainerStyle={[styles.container, compact && styles.containerCompact]}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Künye */}
+          <View style={styles.masthead}>
+            <View style={styles.brandBlock}>
+              <Text style={[styles.brand, compact && styles.brandCompact]}>TAVLA</Text>
+              <View style={styles.brandMetaRow}>
+                <View style={styles.brandRule} />
+                <Text style={styles.brandMeta}>Kıraathane · 2026</Text>
               </View>
-              <View style={styles.profileTexts}>
-                <Text style={[styles.profileName, compact && styles.profileNameCompact]}>
-                  {user.displayName}
-                </Text>
-                <Text style={[styles.profileStats, compact && styles.profileStatsCompact]}>
-                  {user.guest ? "Misafir hesabı" : user.email}
-                </Text>
-              </View>
+            </View>
+            <View style={styles.mastheadActions}>
               <Pressable
-                onPress={() => void logout()}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  mode === "day" ? "Gece temasına geç" : "Gündüz temasına geç"
+                }
                 hitSlop={10}
-                style={styles.logoutBtn}
-                accessibilityLabel="Çıkış yap"
+                onPress={toggleMode}
+                style={({ pressed }) => [styles.iconAction, pressed && styles.pressed]}
               >
                 <MaterialCommunityIcons
-                  name="logout"
-                  size={22}
+                  name={mode === "day" ? "weather-night" : "weather-sunny"}
+                  size={20}
                   color={colors.creamDim}
+                  accessible={false}
                 />
               </Pressable>
-            </View>
-            <View style={[styles.statRow, compact && styles.statRowCompact]}>
-              <View style={[styles.statBox, compact && styles.statBoxCompact]}>
-                <Text style={[styles.statValue, compact && styles.statValueCompact]}>{stats.played}</Text>
-                <Text style={styles.statLabel}>Maç</Text>
-              </View>
-              <View style={[styles.statBox, compact && styles.statBoxCompact]}>
-                <Text style={[styles.statValue, compact && styles.statValueCompact]}>{stats.won}</Text>
-                <Text style={styles.statLabel}>Galibiyet</Text>
-              </View>
-              <View style={[styles.statBox, compact && styles.statBoxCompact]}>
-                <Text style={[styles.statValue, compact && styles.statValueCompact]}>{stats.lost}</Text>
-                <Text style={styles.statLabel}>Yenilgi</Text>
-              </View>
-              <View style={[styles.statBox, compact && styles.statBoxCompact]}>
-                <Text style={[styles.levelValue, compact && styles.levelValueCompact]}>{level}</Text>
-                <Text style={styles.statLabel}>Seviye</Text>
-              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Ayarlar"
+                hitSlop={10}
+                onPress={() => router.push("/settings" as Href)}
+                style={({ pressed }) => [styles.iconAction, pressed && styles.pressed]}
+              >
+                <MaterialCommunityIcons
+                  name="tune-variant"
+                  size={20}
+                  color={colors.creamDim}
+                  accessible={false}
+                />
+              </Pressable>
+              {user ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Çıkış yap"
+                  hitSlop={10}
+                  onPress={() => void logout()}
+                  style={({ pressed }) => [styles.iconAction, pressed && styles.pressed]}
+                >
+                  <MaterialCommunityIcons
+                    name="logout"
+                    size={20}
+                    color={colors.creamDim}
+                    accessible={false}
+                  />
+                </Pressable>
+              ) : null}
             </View>
           </View>
-        ) : (
-          <View style={[styles.profileCard, compact && styles.profileCardCompact]}>
-            <Text style={[styles.profileStats, compact && styles.profileStatsCompact]}>
-              Skorların ve maç geçmişin için giriş yap ya da misafir devam et.
-            </Text>
-          </View>
-        )}
 
-        <View style={[styles.optionsCard, compact && styles.optionsCardCompact]}>
-          <View style={styles.optionsHeader}>
-            <Text style={[styles.optionsTitle, compact && styles.optionsTitleCompact]}>
-              Maç Ayarları
-            </Text>
-            <Text style={[styles.optionsSummary, compact && styles.optionsSummaryCompact]}>
-              {difficultyLabel} · {points} puan
-            </Text>
-          </View>
-          <View style={styles.optionRow}>
-            <Text style={[styles.optionsLabel, compact && styles.optionsLabelCompact]}>
-              Bot
-            </Text>
-            <View style={styles.optionControl}>
-              <Segmented
-                compact={compact}
-                options={[
-                  { value: "easy", label: "Kolay" },
-                  { value: "medium", label: "Orta" },
-                  { value: "hard", label: "Zor" },
-                ]}
-                value={difficulty}
-                onPick={(v) => setDifficulty(v as Difficulty)}
-              />
-            </View>
-          </View>
-          <View style={styles.optionRow}>
-            <Text style={[styles.optionsLabel, compact && styles.optionsLabelCompact]}>
-              Puan
-            </Text>
-            <View style={styles.optionControl}>
-              <Segmented
-                compact={compact}
-                options={[1, 3, 5, 7].map((p) => ({
-                  value: String(p),
-                  label: `${p} puan`,
-                }))}
-                value={String(points)}
-                onPick={(v) => setPoints(Number(v))}
-              />
-            </View>
-          </View>
-        </View>
+          <Hairline strong />
 
-        <MenuButton title="Hızlı Oyun" subtitle="Bota karşı, seçiminle anında başla" onPress={playBot} primary icon="robot-outline" compact={compact} />
-        <View style={[styles.menuGrid, compact && styles.menuGridCompact]}>
-          <View style={styles.menuCell}>
-            <MenuButton
-              tile
+          {/* Seviye & günün görevleri */}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push("/missions" as Href)}
+            style={({ pressed }) => [
+              styles.levelStrip,
+              compact && styles.levelStripCompact,
+              pressed && styles.rowPressed,
+            ]}
+          >
+            <View style={styles.levelGutter}>
+              <Text style={[styles.levelNumber, compact && styles.levelNumberCompact]}>
+                {level.level}
+              </Text>
+              <Text style={styles.levelTag}>Seviye</Text>
+            </View>
+            <View style={styles.levelMain}>
+              <View style={styles.levelTopRow}>
+                <Text style={[styles.rank, compact && styles.rankCompact]}>{level.rank}</Text>
+                <Text style={styles.levelMeta}>
+                  {`${formatXp(missions?.totalXp ?? 0)} XP`}
+                </Text>
+              </View>
+              <Meter percent={level.percent} height={4} tone={missions?.allDone ? "success" : "brass"} />
+              <View style={styles.levelFootRow}>
+                <Text style={styles.levelHint}>
+                  {`Sonraki seviyeye ${formatXp(level.toNext)} XP`}
+                </Text>
+                <Text style={styles.levelHintBrass}>
+                  {`Bugün ${missions?.completedCount ?? 0}/${missions?.missions.length ?? 3}`}
+                </Text>
+              </View>
+            </View>
+            <MaterialCommunityIcons
+              name="chevron-right"
+              size={18}
+              color={colors.creamDim}
+              accessible={false}
+            />
+          </Pressable>
+
+          <Hairline />
+
+          {/* Masa ayarları */}
+          <View style={[styles.setup, compact && styles.setupCompact]}>
+            <SectionLabel right={`${difficultyLabel} · ${points} puan`}>Masa</SectionLabel>
+            <Choice
+              label="Bot"
+              compact={compact}
+              options={[
+                { value: "easy", label: "Kolay" },
+                { value: "medium", label: "Orta" },
+                { value: "hard", label: "Zor" },
+              ]}
+              value={difficulty}
+              onPick={(v) => setDifficulty(v as Difficulty)}
+            />
+            <Choice
+              label="Puan"
+              compact={compact}
+              options={[1, 3, 5, 7].map((p) => ({
+                value: String(p),
+                label: String(p),
+              }))}
+              value={String(points)}
+              onPick={(v) => setPoints(Number(v))}
+            />
+          </View>
+
+          <PrimaryButton
+            title="Hızlı Oyun"
+            subtitle={`${difficultyLabel} bot · ${points} puanlık maç`}
+            icon="dice-multiple-outline"
+            compact={compact}
+            onPress={playBot}
+          />
+
+          {/* Modlar */}
+          <View style={[styles.menu, compact && styles.menuCompact]}>
+            <ListRow
+              icon="account-group-outline"
               title="İki Kişilik"
-              subtitle="Aynı cihazda karşılıklı oyna"
+              subtitle="Aynı cihazda karşılıklı"
+              compact={compact}
               onPress={() => router.push(`/game?mode=local&points=${points}` as Href)}
-              icon="account-group"
-              compact={compact}
             />
-          </View>
-          <View style={styles.menuCell}>
-            <MenuButton
-              tile
-              title="Usta Pozisyonları"
-              subtitle="Kritik pozisyonlar ve bulmacalar"
-              onPress={() => router.push("/puzzles" as Href)}
+            <ListRow
               icon="puzzle-outline"
+              title="Usta Pozisyonları"
+              subtitle="Her gün yenilenen pozisyonlar"
               compact={compact}
+              divider
+              onPress={() => router.push("/puzzles" as Href)}
             />
-          </View>
-        </View>
-        <View style={[styles.menuGrid, compact && styles.menuGridCompact]}>
-          <View style={styles.menuCell}>
-            <MenuButton tile title="Çevrimiçi Maç" subtitle="Eşleştirme + Elo (yakında Firebase)" disabled icon="earth" compact={compact} />
-          </View>
-          <View style={styles.menuCell}>
-            <MenuButton
-              tile
-              title="Ayarlar"
-              subtitle="Ses, titreşim ve görünüm"
-              onPress={() => router.push("/settings" as Href)}
+            <ListRow
+              icon="medal-outline"
+              title="Ustalık Görevleri"
+              subtitle="Günlük üç görev, XP kazan"
+              value={`${missions?.completedCount ?? 0}/${missions?.missions.length ?? 3}`}
+              compact={compact}
+              divider
+              onPress={() => router.push("/missions" as Href)}
+            />
+            <ListRow
               icon="cog-outline"
+              title="Ayarlar"
+              subtitle="Ses · titreşim · görünüm"
               compact={compact}
+              divider
+              onPress={() => router.push("/settings" as Href)}
             />
           </View>
-        </View>
 
-        {!user ? (
-          <View style={styles.guestRow}>
-            <View style={styles.guestCell}>
-              <MenuButton
+          {/* Oyuncu */}
+          {loading ? (
+            <Text style={styles.dim}>Yükleniyor…</Text>
+          ) : user ? (
+            <View style={[styles.playerBlock, compact && styles.playerBlockCompact]}>
+              <View style={styles.playerRow}>
+                <View style={[styles.playerAvatar, compact && styles.playerAvatarCompact]}>
+                  <Text style={styles.playerInitial}>
+                    {user.displayName.trim().charAt(0).toLocaleUpperCase("tr-TR") || "?"}
+                  </Text>
+                </View>
+                <View style={styles.playerTexts}>
+                  <Text style={[styles.playerName, compact && styles.playerNameCompact]}>
+                    {user.displayName}
+                  </Text>
+                  <Text style={styles.playerMeta} numberOfLines={1}>
+                    {user.guest ? "Misafir hesabı · bu cihazda" : user.email}
+                  </Text>
+                </View>
+                <View style={styles.playerStats}>
+                  <StatBlock label="Maç" value={stats.played} align="center" compact={compact} />
+                  <StatBlock label="Galibiyet" value={stats.won} align="center" compact={compact} />
+                  <StatBlock label="Oran" value={`%${winRate}`} align="center" compact={compact} />
+                </View>
+              </View>
+            </View>
+          ) : (
+            <View style={styles.menu}>
+              <ListRow
+                icon="login"
                 title="Giriş Yap"
                 subtitle="E-posta ve şifre ile"
+                compact={compact}
+                divider
                 onPress={() => router.push("/auth" as Href)}
-                icon="login"
-                compact={compact}
               />
-            </View>
-            <View style={styles.guestCell}>
-              <MenuButton
-                title="Misafir Devam Et"
-                onPress={() => void continueAsGuest()}
+              <ListRow
                 icon="account-outline"
+                title="Misafir Devam Et"
+                subtitle="Hemen oyna, skorlar cihazda kalsın"
                 compact={compact}
+                divider
+                onPress={() => void continueAsGuest()}
               />
             </View>
-          </View>
-        ) : null}
+          )}
 
-        <Text style={[styles.footer, compact && styles.footerCompact]}>
-          Tavla v0.1.0. Çevrimiçi modlar yakında geliyor.
-        </Text>
-      </Animated.ScrollView>
+          <Text style={[styles.footer, compact && styles.footerCompact]}>
+            Tavla v0.1.0 · Çevrimiçi modlar yakında
+          </Text>
+        </ScrollView>
+      </Animated.View>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  bgBoard: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    top: 0,
-    bottom: 0,
-    overflow: "hidden",
-  },
-  bgBoardInner: {
-    opacity: 0.12,
-    transform: [{ scale: 1.15 }, { translateY: -24 }],
-  },
-  container: {
-    paddingTop: 16,
-    paddingBottom: 12,
-    paddingHorizontal: 20,
-    gap: 12,
-    alignItems: "stretch",
-    width: "100%",
-    maxWidth: 600,
-    alignSelf: "center",
-  },
-  logoWrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    marginTop: 6,
-  },
-  logo: {
-    fontSize: 30,
-    fontFamily: fonts.heading,
-    letterSpacing: 2,
-    color: colors.goldBright,
-  },
-  tagline: {
-    color: colors.creamDim,
-    fontSize: 14,
-    lineHeight: 20,
-    fontFamily: fonts.body,
-    marginBottom: 4,
-  },
-  info: { color: colors.creamDim, fontFamily: fonts.body },
-  profileCard: {
-    backgroundColor: colors.panel,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 14,
-    padding: 12,
-    gap: spacing.xs,
-  },
-  profileName: {
-    color: colors.cream,
-    fontSize: 16,
-    fontFamily: fonts.bodyBold,
-  },
-  profileStats: { color: colors.creamDim, fontSize: 13, fontFamily: fonts.body },
-  button: {
-    borderRadius: 999,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderWidth: 1,
-    position: "relative",
-    flexDirection: "row",
-    alignItems: "center",
-    minHeight: 52,
-  },
-  buttonIcon: { marginRight: 10 },
-  buttonTextWrap: { flex: 1 },
-  buttonPrimary: { backgroundColor: colors.gold, borderColor: colors.goldBright },
-  buttonNormal: {
-    backgroundColor: colors.panel,
-    borderColor: colors.border,
-  },
-  buttonDisabled: { opacity: 0.5 },
-  buttonPressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
-  buttonTitle: {
-    color: colors.cream,
-    fontSize: 16,
-    fontFamily: fonts.heading,
-  },
-  buttonTitlePrimary: { color: colors.onPrimary },
-  buttonSubtitle: {
-    color: colors.creamDim,
-    fontSize: 13,
-    lineHeight: 17,
-    fontFamily: fonts.body,
-    marginTop: 1,
-  },
-  buttonSubtitlePrimary: { color: "rgba(26,18,6,0.75)" },
-  badge: {
-    position: "absolute",
-    right: spacing.md,
-    top: spacing.md,
-    color: colors.goldBright,
-    fontWeight: "800",
-    fontSize: 12,
-    textTransform: "uppercase",
-  },
-  footer: {
-    color: colors.creamDim,
-    fontSize: 12,
-    lineHeight: 16,
-    fontFamily: fonts.body,
-    marginTop: 4,
-    textAlign: "center",
-  },
-  logoBadge: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: colors.gold,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    alignItems: "center",
-    justifyContent: "center",
-    transform: [{ rotate: "-6deg" }],
-  },
-  profileRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-  },
-  profileAvatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.gold,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  profileTexts: { flex: 1, gap: 2 },
-  logoutBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  statRow: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm },
-  statBox: {
-    flex: 1,
-    backgroundColor: colors.panelLight,
-    borderRadius: 12,
-    paddingVertical: 6,
-    alignItems: "center",
-    gap: 1,
-  },
-  statValue: {
-    color: colors.cream,
-    fontSize: 16,
-    fontFamily: fonts.heading,
-    fontVariant: ["tabular-nums"],
-  },
-  levelValue: {
-    color: colors.goldBright,
-    fontSize: 14,
-    fontFamily: fonts.heading,
-  },
-  statLabel: {
-    color: colors.creamDim,
-    fontSize: 11,
-    fontFamily: fonts.bodySemi,
-  },
-  optionsCard: {
-    backgroundColor: colors.panel,
-    borderColor: colors.border,
-    borderWidth: 1.5,
-    borderRadius: 16,
-    padding: 10,
-    gap: 3,
-  },
-  optionsHeader: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    justifyContent: "space-between",
-  },
-  optionsTitle: {
-    color: colors.cream,
-    fontSize: 14,
-    fontFamily: fonts.heading,
-  },
-  optionsSummary: {
-    color: colors.goldBright,
-    fontSize: 11,
-    fontFamily: fonts.bodyBold,
-  },
-  optionRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  optionControl: { flex: 1 },
-  optionsLabel: {
-    width: 52,
-    color: colors.creamDim,
-    fontSize: 12,
-    fontFamily: fonts.bodyBold,
-  },
-  segRow: {
-    flexDirection: "row",
-    gap: 2,
-    backgroundColor: colors.bgDeep,
-    borderRadius: 999,
-    padding: 2,
-  },
-  segButton: {
-    flex: 1,
-    minHeight: 32,
-    justifyContent: "center",
-    alignItems: "center",
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: "transparent",
-    backgroundColor: "transparent",
-    paddingVertical: 4,
-  },
-  segButtonActive: { backgroundColor: colors.gold, borderColor: colors.gold },
-  segText: { color: colors.cream, fontFamily: fonts.bodyBold, fontSize: 12 },
-  segTextActive: { color: colors.onPrimary },
-  pressed: { opacity: 0.85, transform: [{ scale: 0.97 }] },
-  guestRow: { flexDirection: "row", gap: 8 },
-  guestCell: { flex: 1 },
-  /* Kompakt mod (kısa pencere): tek sayfa, kaydırma yok */
-  containerCompact: { paddingTop: 8, paddingBottom: 8, gap: 8 },
-  logoWrapCompact: { marginTop: 0, gap: 6 },
-  logoBadgeCompact: { width: 30, height: 30, borderRadius: 9 },
-  logoCompact: { fontSize: 22 },
-  profileCardCompact: { padding: 8, gap: 2 },
-  profileAvatarCompact: { width: 34, height: 34, borderRadius: 17 },
-  profileNameCompact: { fontSize: 15 },
-  profileStatsCompact: { fontSize: 12 },
-  statRowCompact: { marginTop: 6, gap: 6 },
-  statBoxCompact: { paddingVertical: 5, borderRadius: 10 },
-  statValueCompact: { fontSize: 15 },
-  levelValueCompact: { fontSize: 13 },
-  optionsCardCompact: { padding: 7, gap: 2 },
-  optionsTitleCompact: { fontSize: 12 },
-  optionsSummaryCompact: { fontSize: 11 },
-  optionsLabelCompact: { width: 44, fontSize: 11 },
-  segButtonCompact: { minHeight: 26, paddingVertical: 2 },
-  segTextCompact: { fontSize: 11 },
-  buttonCompact: { minHeight: 42, paddingVertical: 6, paddingHorizontal: 12 },
-  buttonTitleCompact: { fontSize: 15 },
-  footerCompact: { fontSize: 11, lineHeight: 13, marginTop: 0 },
-  menuGrid: { flexDirection: "row", gap: 8 },
-  menuGridCompact: { gap: 8 },
-  menuCell: { flex: 1 },
-  buttonTile: {
-    flexDirection: "row",
-    alignItems: "center",
-    minHeight: 68,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-  },
-  tileIconChip: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: colors.panelLight,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: spacing.sm,
-  },
-  tileIconChipCompact: { width: 34, height: 34, borderRadius: 11 },
-  buttonTextWrapTile: { flex: 1 },
-  buttonTitleTile: { fontSize: 16, lineHeight: 19 },
-  buttonSubtitleTile: { fontSize: 12, lineHeight: 15 },
-  badgeTile: { right: 10, top: 8, fontSize: 10 },
-  buttonTileCompact: { minHeight: 60, paddingVertical: 8, paddingHorizontal: 10 },
-});
+const homeStyles = (colors: Palette) =>
+  StyleSheet.create({
+    flex: { flex: 1 },
+    screen: { flex: 1, backgroundColor: colors.bg },
+    bgBoard: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      top: 0,
+      bottom: 0,
+      overflow: "hidden",
+    },
+    bgBoardInner: {
+      opacity: 0.1,
+      transform: [{ scale: 1.18 }, { translateY: -32 }],
+    },
+    bgBoardInnerClub: { opacity: 0.13 },
+    container: {
+      paddingTop: 18,
+      paddingBottom: 16,
+      paddingHorizontal: 22,
+      gap: 12,
+      width: "100%",
+      maxWidth: 620,
+      alignSelf: "center",
+    },
+    containerCompact: { paddingTop: 10, paddingBottom: 8, gap: 8 },
+    masthead: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      justifyContent: "space-between",
+      gap: spacing.md,
+    },
+    brandBlock: { gap: 2 },
+    brand: {
+      color: colors.cream,
+      fontFamily: fonts.heading,
+      fontSize: 36,
+      lineHeight: 38,
+      letterSpacing: 8,
+    },
+    brandCompact: { fontSize: 27, lineHeight: 29, letterSpacing: 6 },
+    brandMetaRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+    brandRule: { width: 22, height: 2, backgroundColor: colors.gold },
+    brandMeta: {
+      color: colors.creamDim,
+      fontFamily: fonts.bodySemi,
+      fontSize: 9,
+      letterSpacing: 2,
+      textTransform: "uppercase",
+    },
+    mastheadActions: { flexDirection: "row", alignItems: "center", gap: 2 },
+    iconAction: {
+      width: 36,
+      height: 36,
+      alignItems: "center",
+      justifyContent: "center",
+      borderRadius: radius.sm,
+    },
+    levelStrip: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 14,
+      paddingVertical: 2,
+    },
+    levelStripCompact: { paddingVertical: 0, gap: 10 },
+    levelGutter: {
+      flexDirection: "row",
+      alignItems: "baseline",
+      gap: 6,
+      paddingRight: 14,
+      borderRightWidth: 1,
+      borderRightColor: colors.hairline,
+      alignSelf: "stretch",
+    },
+    levelNumber: {
+      color: colors.cream,
+      fontFamily: fonts.heading,
+      fontSize: 42,
+      lineHeight: 46,
+      fontVariant: ["tabular-nums"],
+    },
+    levelNumberCompact: { fontSize: 34, lineHeight: 38 },
+    levelTag: {
+      color: colors.goldBright,
+      fontFamily: fonts.bodyBold,
+      fontSize: 8,
+      letterSpacing: 1.6,
+      textTransform: "uppercase",
+      paddingBottom: 6,
+    },
+    levelMain: { flex: 1, gap: 5 },
+    levelTopRow: {
+      flexDirection: "row",
+      alignItems: "baseline",
+      justifyContent: "space-between",
+      gap: 8,
+    },
+    rank: {
+      color: colors.cream,
+      fontFamily: fonts.heading,
+      fontSize: 21,
+      lineHeight: 23,
+    },
+    rankCompact: { fontSize: 18, lineHeight: 20 },
+    levelMeta: {
+      color: colors.goldBright,
+      fontFamily: fonts.bodyBold,
+      fontSize: 11,
+      letterSpacing: 0.4,
+      fontVariant: ["tabular-nums"],
+    },
+    levelFootRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "baseline",
+      gap: 8,
+    },
+    levelHint: {
+      color: colors.creamDim,
+      fontFamily: fonts.bodyMedium,
+      fontSize: 10,
+      fontVariant: ["tabular-nums"],
+    },
+    levelHintBrass: {
+      color: colors.goldBright,
+      fontFamily: fonts.bodyBold,
+      fontSize: 10,
+      fontVariant: ["tabular-nums"],
+    },
+    setup: { gap: 4 },
+    setupCompact: { gap: 2 },
+    choiceRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+    },
+    choiceLabel: {
+      width: 46,
+      color: colors.creamDim,
+      fontFamily: fonts.bodySemi,
+      fontSize: 12,
+    },
+    choiceLabelCompact: { width: 40, fontSize: 11 },
+    choiceOptions: { flex: 1, flexDirection: "row", gap: 16 },
+    choiceOption: {
+      paddingTop: 8,
+      paddingBottom: 5,
+      minHeight: 40,
+      justifyContent: "flex-end",
+      gap: 5,
+    },
+    choiceOptionCompact: { paddingTop: 4, paddingBottom: 4, minHeight: 32, gap: 4 },
+    choiceText: {
+      color: colors.creamDim,
+      fontFamily: fonts.bodySemi,
+      fontSize: 13,
+    },
+    choiceTextCompact: { fontSize: 12 },
+    choiceTextActive: { color: colors.cream, fontFamily: fonts.bodyBold },
+    choiceRule: { height: 2, borderRadius: 1, backgroundColor: "transparent" },
+    choiceRuleActive: { backgroundColor: colors.gold },
+    menu: { gap: 0 },
+    menuCompact: { gap: 0 },
+    playerBlock: { gap: 4 },
+    playerBlockCompact: { gap: 2 },
+    playerRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+    playerAvatar: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: colors.panelLight,
+      borderWidth: 1,
+      borderColor: colors.hairline,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    playerAvatarCompact: { width: 34, height: 34, borderRadius: 17 },
+    playerInitial: {
+      color: colors.cream,
+      fontFamily: fonts.heading,
+      fontSize: 20,
+    },
+    playerTexts: { flex: 1, gap: 1 },
+    playerName: {
+      color: colors.cream,
+      fontFamily: fonts.bodySemi,
+      fontSize: 14,
+    },
+    playerNameCompact: { fontSize: 13 },
+    playerMeta: {
+      color: colors.creamDim,
+      fontFamily: fonts.body,
+      fontSize: 11,
+    },
+    playerStats: { flexDirection: "row", gap: 14 },
+    dim: { color: colors.creamDim, fontFamily: fonts.body, fontSize: 12 },
+    footer: {
+      color: colors.creamDim,
+      fontSize: 10,
+      letterSpacing: 0.6,
+      fontFamily: fonts.body,
+      textAlign: "center",
+      marginTop: 2,
+    },
+    footerCompact: { fontSize: 9 },
+    pressed: { opacity: 0.8 },
+    rowPressed: { opacity: 0.75 },
+  });

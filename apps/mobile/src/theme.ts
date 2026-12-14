@@ -1,32 +1,111 @@
 /**
- * Tasarım sistemi (ui-android token disiplini + açık, ferah gündüz teması,
- * marka: sıcak krem masa + ceviz tahta + canlı amber):
- * - Krem zemin üzerinde beyaz paneller (derinlik gölgeyle değil,
- *   yüzey tonuyla), saç çizgisi kenarlıklar; ahşap tahta ışıklı nesne
- * - Birincil eylem: canlı amber üzerinde koyu metin
- * - Tipografi: Cormorant (display) + Montserrat (gövde)
+ * Tasarım sistemi — iki tema, tek dil.
+ *
+ * "Gündüz" (varsayılan): kıraathane kâğıdı, espresso mürekkep, pirinç çizgi.
+ * "Kulüp" (gece): ceviz salonu, bordo deri, pirinç; referansın malzeme
+ * hiyerarşisi (ceviz > deri > pirinç > krem yazı).
+ *
+ * Kurallar:
+ * - Panel kutuları yerine saç çizgisi ve tipografi hiyerarşisi.
+ * - Pirinç yalnızca vurgu: aktif sekme alt çizgisi, küçük etiket, ince çizgi.
+ * - Birincil eylem tek: dolu blok (gündüz espresso, gece pirinç).
+ * - Yuvarlak "hap" yalnızca durum/rozet; düğme ve paneller 12-16 köşe.
  */
-export const colors = {
-  bg: "#FBF3E4",
-  bgDeep: "#F0E3C8",
-  panel: "#FFFFFF",
-  panelLight: "#F7ECD7",
-  border: "#E6D3AC",
-  woodDark: "#0E0A06",
-  wood: "#211912",
-  woodLight: "#2D2115",
-  gold: "#F0A91E",
-  goldBright: "#9C6E0B",
-  accent: "#B45309",
-  onPrimary: "#2A1802",
-  cream: "#2E1E10",
-  creamDim: "#83643F",
-  ink: "#141414",
-  whiteChecker: "#FFFDF5",
-  blackChecker: "#17100B",
-  danger: "#D92D20",
-  success: "#178A45",
-} as const;
+export type ThemeMode = "day" | "club";
+
+export interface Palette {
+  bg: string;
+  bgDeep: string;
+  panel: string;
+  panelLight: string;
+  border: string;
+  hairline: string;
+  /** Ana metin. */
+  cream: string;
+  /** İkincil metin. */
+  creamDim: string;
+  ink: string;
+  /** Pirinç dolgu (rozet, ikon çipi). */
+  gold: string;
+  /** Zemine göre okunur pirinç metin. */
+  goldBright: string;
+  /** Pirinç üzerindeki metin. */
+  onPrimary: string;
+  /** Birincil dolu eylem zemini. */
+  primary: string;
+  /** Birincil dolu eylem metni. */
+  onPrimarySolid: string;
+  /** Birincil eylemde ikincil metin. */
+  onPrimaryDim: string;
+  /** Birincil eylemde ok dairesi. */
+  primaryCircle: string;
+  accent: string;
+  danger: string;
+  dangerSoft: string;
+  success: string;
+  successSoft: string;
+  whiteChecker: string;
+  blackChecker: string;
+  shadow: string;
+  scrim: string;
+}
+
+export const palettes: Record<ThemeMode, Palette> = {
+  day: {
+    bg: "#F4EBD9",
+    bgDeep: "#E9DCC2",
+    panel: "#FCF7EC",
+    panelLight: "#F0E4CE",
+    border: "#D9C6A2",
+    hairline: "#C4AC82",
+    cream: "#241811",
+    creamDim: "#7A6347",
+    ink: "#141414",
+    gold: "#B8893C",
+    goldBright: "#855A1B",
+    onPrimary: "#1C1207",
+    primary: "#231710",
+    onPrimarySolid: "#F8EFDD",
+    onPrimaryDim: "rgba(248,239,221,0.72)",
+    primaryCircle: "rgba(248,239,221,0.14)",
+    accent: "#8E3B22",
+    danger: "#A82A20",
+    dangerSoft: "#F6E2DE",
+    success: "#1F6F45",
+    successSoft: "#E3F0E5",
+    whiteChecker: "#FFFDF5",
+    blackChecker: "#17100B",
+    shadow: "rgba(54,34,12,0.16)",
+    scrim: "rgba(24,14,6,0.55)",
+  },
+  club: {
+    bg: "#171009",
+    bgDeep: "#0E0905",
+    panel: "#221812",
+    panelLight: "#2B1F16",
+    border: "#3D2C1F",
+    hairline: "#57402B",
+    cream: "#F3E6D0",
+    creamDim: "#AE977D",
+    ink: "#0D0805",
+    gold: "#C9A063",
+    goldBright: "#D9B87F",
+    onPrimary: "#1A1108",
+    primary: "#C9A063",
+    onPrimarySolid: "#1A1108",
+    onPrimaryDim: "rgba(26,17,8,0.66)",
+    primaryCircle: "rgba(26,17,8,0.12)",
+    accent: "#C2704F",
+    danger: "#E4796C",
+    dangerSoft: "#3A1D18",
+    success: "#7FC29A",
+    successSoft: "#1E3326",
+    whiteChecker: "#FFFDF5",
+    blackChecker: "#17100B",
+    shadow: "rgba(0,0,0,0.5)",
+    scrim: "rgba(0,0,0,0.6)",
+  },
+};
 
 export const fonts = {
   heading: "Cormorant_600SemiBold",
@@ -44,9 +123,35 @@ export const spacing = {
   xl: 32,
 } as const;
 
+export const radius = {
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 22,
+  pill: 999,
+} as const;
+
 /** İkon boyut tokenları (pro-rules: tutarlı ikon boyutları). */
 export const iconSize = {
   sm: 18,
   md: 24,
   lg: 32,
 } as const;
+
+/** Tipografi ölçeği: etiketler küçük ve aralıklı, rakamlar serif ve büyük. */
+export const type = {
+  label: 10,
+  caption: 11,
+  body: 13,
+  bodyLg: 15,
+  heading: 20,
+  title: 28,
+  display: 44,
+} as const;
+
+/**
+ * Tahta, pul ve zar gibi "fiziksel" nesneler onaylı gündüz paletini kullanır;
+ * tema yalnızca arayüz kabuğunu değiştirir.
+ */
+export const colors = palettes.day;
+

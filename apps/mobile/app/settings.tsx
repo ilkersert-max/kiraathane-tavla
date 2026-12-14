@@ -18,7 +18,9 @@ import {
   saveSettings,
   type Settings,
 } from "../src/settings";
-import { colors, fonts, spacing } from "../src/theme";
+import { useTheme, useThemedStyles } from "../src/ThemeContext";
+import { Hairline, SectionLabel, UnderlineTabs } from "../src/ui";
+import { fonts, type Palette } from "../src/theme";
 
 interface RowDef {
   key: keyof Settings;
@@ -34,10 +36,17 @@ const ROWS: RowDef[] = [
   { key: "showValidMoves", title: "Geçerli Hamle Vurgusu", subtitle: "Gidilebilecek haneleri halka ile göster", icon: "check-circle-outline" },
 ];
 
+const THEME_OPTIONS = [
+  { value: "day", label: "Gündüz" },
+  { value: "club", label: "Kulüp" },
+];
+
 export default function SettingsScreen() {
   const { height: windowHeight } = useWindowDimensions();
   // Kısa pencerelerde kompakt mod: tek sayfa, kaydırma yok (ana ekranla aynı düzen)
   const compact = windowHeight < 800;
+  const { colors, mode, setMode } = useTheme();
+  const styles = useThemedStyles(settingsStyles);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [history, setHistory] = useState<[number, number][]>([]);
 
@@ -74,70 +83,92 @@ export default function SettingsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.screen} edges={["left", "right", "bottom"]}>
+    <SafeAreaView
+      testID="settings-screen"
+      style={styles.screen}
+      edges={["left", "right", "bottom"]}
+    >
       <ScrollView
         contentContainerStyle={[styles.container, compact && styles.containerCompact]}
+        showsVerticalScrollIndicator={false}
       >
-        <Text style={[styles.title, compact && styles.titleCompact]}>Ayarlar</Text>
-        <View style={styles.card}>
+        <View style={styles.head}>
+          <View style={styles.headMain}>
+            <View style={styles.eyebrowRow}>
+              <View style={styles.eyebrowTick} />
+              <Text style={styles.eyebrow}>Tercihler</Text>
+            </View>
+            <Text style={[styles.title, compact && styles.titleCompact]}>Ayarlar</Text>
+          </View>
+          <Text style={styles.headMeta}>Bu cihaz</Text>
+        </View>
+        <Hairline strong />
+
+        {/* Görünüm */}
+        <View style={[styles.appearance, compact && styles.appearanceCompact]}>
+          <SectionLabel right={mode === "day" ? "Krem" : "Ceviz"}>Görünüm</SectionLabel>
+          <UnderlineTabs
+            groupLabel="Tema"
+            options={THEME_OPTIONS}
+            value={mode}
+            onChange={(value) => setMode(value === "club" ? "club" : "day")}
+            compact={compact}
+          />
+        </View>
+
+        {/* Oyun */}
+        <SectionLabel>Oyun</SectionLabel>
+        <View style={styles.rows}>
           {ROWS.map((row, i) => (
-            <View
-              key={row.key}
-              style={[styles.row, compact && styles.rowCompact, i > 0 && styles.rowBorder]}
-            >
-              <View style={[styles.rowIcon, compact && styles.rowIconCompact]}>
+            <View key={row.key}>
+              {i > 0 ? <Hairline /> : null}
+              <View style={[styles.row, compact && styles.rowCompact]}>
                 <MaterialCommunityIcons
                   name={row.icon}
-                  size={compact ? 19 : 20}
-                  color={colors.onPrimary}
+                  size={compact ? 17 : 18}
+                  color={colors.goldBright}
                   accessible={false}
                 />
+                <View style={styles.rowText}>
+                  <Text style={[styles.rowTitle, compact && styles.rowTitleCompact]}>
+                    {row.title}
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.rowSubtitle, compact && styles.rowSubtitleCompact]}
+                  >
+                    {row.subtitle}
+                  </Text>
+                </View>
+                <Switch
+                  value={settings[row.key]}
+                  onValueChange={(v) => toggle(row.key, v)}
+                  trackColor={{ false: colors.bgDeep, true: colors.gold }}
+                  thumbColor={mode === "day" ? "#FFFFFF" : colors.cream}
+                  ios_backgroundColor={colors.bgDeep}
+                  accessibilityLabel={row.title}
+                />
               </View>
-              <View style={styles.rowText}>
-                <Text style={[styles.rowTitle, compact && styles.rowTitleCompact]}>
-                  {row.title}
-                </Text>
-                <Text
-                  numberOfLines={2}
-                  style={[styles.rowSubtitle, compact && styles.rowSubtitleCompact]}
-                >
-                  {row.subtitle}
-                </Text>
-              </View>
-              <Switch
-                value={settings[row.key]}
-                onValueChange={(v) => toggle(row.key, v)}
-                trackColor={{ false: "#D9CBAE", true: colors.accent }}
-                thumbColor="#FFFFFF"
-                accessibilityLabel={row.title}
-              />
             </View>
           ))}
         </View>
-        <Text style={[styles.statsTitle, compact && styles.statsTitleCompact]}>
-          Zar İstatistiği
-        </Text>
-        <View style={[styles.card, styles.statsCard, compact && styles.statsCardCompact]}>
+
+        {/* Zar istatistiği */}
+        <SectionLabel right={`${totalRolls} atış`}>Zar İstatistiği</SectionLabel>
+        <View style={[styles.stats, compact && styles.statsCompact]}>
           {history.length === 0 ? (
-            <Text style={[styles.emptyText, compact && styles.emptyTextCompact]}>
+            <Text style={styles.emptyText}>
               Henüz zar atılmadı. Bir maçta attığın zarlar burada görünür.
             </Text>
           ) : (
             <>
-              <Text style={[styles.statsSummary, compact && styles.statsSummaryCompact]}>
-                {`${totalRolls} atış, ${doublesCount} düşeş`}
+              <Text style={styles.statsSummary}>
+                {`${totalRolls} atış · ${doublesCount} düşeş · en sık ${counts.indexOf(Math.max(...counts)) + 1}`}
               </Text>
               {counts.map((c, i) => (
-                <View
-                  key={i}
-                  style={[styles.statRowDice, compact && styles.statRowDiceCompact]}
-                >
-                  <View style={[styles.dieBadge, compact && styles.dieBadgeCompact]}>
-                    <Text style={[styles.dieBadgeText, compact && styles.dieBadgeTextCompact]}>
-                      {i + 1}
-                    </Text>
-                  </View>
-                  <View style={[styles.barTrack, compact && styles.barTrackCompact]}>
+                <View key={i} style={styles.statRowDice}>
+                  <Text style={styles.dieValue}>{i + 1}</Text>
+                  <View style={styles.barTrack}>
                     <View
                       style={[
                         styles.barFill,
@@ -145,156 +176,148 @@ export default function SettingsScreen() {
                       ]}
                     />
                   </View>
-                  <Text style={[styles.statCount, compact && styles.statCountCompact]}>
-                    {c}
-                  </Text>
+                  <Text style={styles.statCount}>{c}</Text>
                 </View>
               ))}
             </>
           )}
         </View>
-        {!compact ? (
-          <Text style={styles.hint}>
-            Ayarlar bu cihazda saklanır ve oyuna anında yansır.
-          </Text>
-        ) : null}
+
+        <Text style={styles.hint}>
+          Ayarlar bu cihazda saklanır ve oyuna anında yansır.
+        </Text>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  container: {
-    paddingTop: 12,
-    paddingBottom: 12,
-    paddingHorizontal: 16,
-    gap: 8,
-    width: "100%",
-    maxWidth: 600,
-    alignSelf: "center",
-  },
-  containerCompact: { paddingTop: 8, paddingBottom: 8, gap: 6 },
-  title: {
-    fontSize: 24,
-    fontFamily: fonts.heading,
-    color: colors.cream,
-  },
-  titleCompact: { fontSize: 20 },
-  card: {
-    backgroundColor: colors.panel,
-    borderColor: colors.border,
-    borderWidth: 1.5,
-    borderRadius: 16,
-    overflow: "hidden",
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    gap: 10,
-  },
-  rowCompact: { paddingHorizontal: 12, paddingVertical: 8, gap: 8 },
-  rowBorder: { borderTopWidth: 1, borderTopColor: colors.border },
-  rowText: { flex: 1, gap: 2 },
-  rowIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: colors.gold,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-  },
-  rowIconCompact: { width: 34, height: 34, borderRadius: 17 },
-  rowTitle: {
-    color: colors.cream,
-    fontSize: 15,
-    fontFamily: fonts.bodyBold,
-  },
-  rowTitleCompact: { fontSize: 14 },
-  rowSubtitle: {
-    color: colors.creamDim,
-    fontSize: 13,
-    lineHeight: 17,
-    fontFamily: fonts.body,
-  },
-  rowSubtitleCompact: { fontSize: 12, lineHeight: 16 },
-  hint: {
-    color: colors.creamDim,
-    fontSize: 12,
-    fontFamily: fonts.body,
-  },
-  statsTitle: {
-    color: colors.cream,
-    fontSize: 15,
-    fontFamily: fonts.heading,
-    marginTop: 4,
-  },
-  statsTitleCompact: { fontSize: 14, marginTop: 2 },
-  statsCard: { padding: 12 },
-  statsCardCompact: { padding: 10 },
-  statsSummary: {
-    color: colors.creamDim,
-    fontSize: 13,
-    fontFamily: fonts.bodySemi,
-    marginBottom: 6,
-  },
-  statsSummaryCompact: { fontSize: 12, marginBottom: 4 },
-  emptyText: {
-    color: colors.creamDim,
-    fontSize: 13,
-    lineHeight: 18,
-    fontFamily: fonts.body,
-  },
-  emptyTextCompact: { fontSize: 12, lineHeight: 16 },
-  statRowDice: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    paddingVertical: 2,
-  },
-  statRowDiceCompact: { paddingVertical: 1 },
-  dieBadge: {
-    width: 26,
-    height: 26,
-    borderRadius: 8,
-    backgroundColor: "#FFFEF9",
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  dieBadgeCompact: { width: 24, height: 24, borderRadius: 7 },
-  dieBadgeText: {
-    color: "#141414",
-    fontSize: 13,
-    fontFamily: fonts.bodyBold,
-  },
-  dieBadgeTextCompact: { fontSize: 12 },
-  barTrack: {
-    flex: 1,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.panelLight,
-    overflow: "hidden",
-  },
-  barTrackCompact: { height: 7 },
-  barFill: {
-    height: "100%",
-    borderRadius: 4,
-    backgroundColor: colors.goldBright,
-  },
-  statCount: {
-    color: colors.cream,
-    fontSize: 13,
-    fontFamily: fonts.bodyBold,
-    fontVariant: ["tabular-nums"],
-    width: 36,
-    textAlign: "right",
-  },
-  statCountCompact: { fontSize: 12, width: 32 },
-});
+const settingsStyles = (colors: Palette) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.bg },
+    container: {
+      paddingTop: 16,
+      paddingBottom: 18,
+      paddingHorizontal: 22,
+      gap: 9,
+      width: "100%",
+      maxWidth: 620,
+      alignSelf: "center",
+    },
+    containerCompact: { paddingTop: 10, paddingBottom: 10, gap: 6 },
+    head: {
+      flexDirection: "row",
+      alignItems: "flex-end",
+      justifyContent: "space-between",
+      gap: 12,
+    },
+    headMain: { gap: 3 },
+    eyebrowRow: { flexDirection: "row", alignItems: "center", gap: 7 },
+    eyebrowTick: {
+      width: 6,
+      height: 6,
+      backgroundColor: colors.gold,
+      transform: [{ rotate: "45deg" }],
+    },
+    eyebrow: {
+      color: colors.goldBright,
+      fontFamily: fonts.bodyBold,
+      fontSize: 9,
+      letterSpacing: 1.8,
+      textTransform: "uppercase",
+    },
+    title: {
+      color: colors.cream,
+      fontFamily: fonts.heading,
+      fontSize: 34,
+      lineHeight: 36,
+      letterSpacing: 0.3,
+    },
+    titleCompact: { fontSize: 26, lineHeight: 28 },
+    headMeta: {
+      color: colors.creamDim,
+      fontFamily: fonts.bodySemi,
+      fontSize: 10,
+      letterSpacing: 0.8,
+      textTransform: "uppercase",
+      paddingBottom: 4,
+    },
+    appearance: { gap: 2 },
+    appearanceCompact: { gap: 0 },
+    rows: { gap: 0 },
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingVertical: 10,
+      gap: 12,
+      minHeight: 52,
+    },
+    rowCompact: { paddingVertical: 7, gap: 10, minHeight: 44 },
+    rowText: { flex: 1, gap: 1 },
+    rowTitle: {
+      color: colors.cream,
+      fontFamily: fonts.bodySemi,
+      fontSize: 14,
+    },
+    rowTitleCompact: { fontSize: 13 },
+    rowSubtitle: {
+      color: colors.creamDim,
+      fontFamily: fonts.body,
+      fontSize: 11.5,
+    },
+    rowSubtitleCompact: { fontSize: 11 },
+    stats: { gap: 4 },
+    statsCompact: { gap: 2 },
+    statsSummary: {
+      color: colors.creamDim,
+      fontFamily: fonts.bodySemi,
+      fontSize: 11,
+      marginBottom: 2,
+    },
+    emptyText: {
+      color: colors.creamDim,
+      fontFamily: fonts.body,
+      fontSize: 12,
+      lineHeight: 17,
+    },
+    statRowDice: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      paddingVertical: 1,
+    },
+    dieValue: {
+      width: 12,
+      color: colors.cream,
+      fontFamily: fonts.heading,
+      fontSize: 14,
+      fontVariant: ["tabular-nums"],
+      textAlign: "center",
+    },
+    barTrack: {
+      flex: 1,
+      height: 3,
+      borderRadius: 2,
+      backgroundColor: colors.bgDeep,
+      overflow: "hidden",
+    },
+    barFill: {
+      height: "100%",
+      borderRadius: 2,
+      backgroundColor: colors.gold,
+    },
+    statCount: {
+      color: colors.creamDim,
+      fontFamily: fonts.bodyBold,
+      fontSize: 10,
+      fontVariant: ["tabular-nums"],
+      width: 28,
+      textAlign: "right",
+    },
+    hint: {
+      color: colors.creamDim,
+      fontFamily: fonts.body,
+      fontSize: 10.5,
+      lineHeight: 15,
+      textAlign: "center",
+    },
+  });

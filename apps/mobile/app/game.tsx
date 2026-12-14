@@ -92,7 +92,9 @@ import {
   type TapTarget,
 } from "../components/boardLayout";
 import { useAuth } from "../src/AuthContext";
-import { colors, fonts, iconSize, spacing } from "../src/theme";
+import { recordMissionEvent, type MissionEventResult } from "../src/missions";
+import { useTheme, useThemedStyles } from "../src/ThemeContext";
+import { fonts, iconSize, radius, spacing, type Palette } from "../src/theme";
 
 type Phase =
   | "setup"
@@ -175,6 +177,7 @@ function ValidMarker({
   size: number;
   progress: ReturnType<typeof useSharedValue<number>>;
 }) {
+  const styles = useThemedStyles(gameStyles);
   const style = useAnimatedStyle(() => {
     const p = progress.value;
     return {
@@ -204,6 +207,7 @@ function PlayerAvatar({
   active: boolean;
   bot?: boolean;
 }) {
+  const styles = useThemedStyles(gameStyles);
   return (
     <View
       style={[
@@ -257,6 +261,7 @@ function CubeMarker({
   acceptX: number;
   acceptY: number;
 }) {
+  const styles = useThemedStyles(gameStyles);
   const t = useSharedValue(0);
   const flip = useSharedValue(0);
 
@@ -303,6 +308,8 @@ function CubeMarker({
 
 export default function GameScreen() {
   const { user, recordResult, continueAsGuest, loading: authLoading } = useAuth();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(gameStyles);
   const navigation = useNavigation();
 
   /** Geçmiş yoksa (doğrudan link) ana ekrana dön; GO_BACK hatası vermez. */
@@ -394,6 +401,8 @@ export default function GameScreen() {
   const [showValidMoves, setShowValidMoves] = useState(true);
   const [outcome, setOutcome] = useState<GameOutcome | null>(null);
   const [matchWinner, setMatchWinner] = useState<Player | null>(null);
+  const [missionToast, setMissionToast] = useState<string | null>(null);
+  const missionToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const boardRef = useRef(board);
   boardRef.current = board;
@@ -524,6 +533,10 @@ export default function GameScreen() {
   const clearTimers = () => {
     timersRef.current.forEach(clearTimeout);
     timersRef.current = [];
+    if (missionToastTimer.current) {
+      clearTimeout(missionToastTimer.current);
+      missionToastTimer.current = null;
+    }
   };
 
   /** Zar atış animasyonunu başlat (yüzler döner, inişte sekme olur). */
@@ -776,6 +789,15 @@ export default function GameScreen() {
   };
 
   // --- Oyun akışı -------------------------------------------------------------
+  /** Tamamlanan günlük görevi kısa bir rozetle duyurur. */
+  const announceMissions = (result: MissionEventResult | null) => {
+    if (!result || result.completed.length === 0) return;
+    const titles = result.completed.map((m) => m.title).join(" · ");
+    setMissionToast(`Görev tamam: ${titles} · +${result.gainedXp} XP`);
+    if (missionToastTimer.current) clearTimeout(missionToastTimer.current);
+    missionToastTimer.current = setTimeout(() => setMissionToast(null), 4200);
+  };
+
   const applyOutcome = (result: GameOutcome) => {
     const winner = result.winner;
     const newScore: MatchScore =
@@ -794,6 +816,10 @@ export default function GameScreen() {
     if (recordedRef.current !== recordKey) {
       recordedRef.current = recordKey;
       recordResult(winner === "white");
+      const scoreEvent = winner === "white" ? (["matchWin", "gameFinished"] as const) : (["gameFinished"] as const);
+      for (const kind of scoreEvent) {
+        void recordMissionEvent(kind).then(announceMissions);
+      }
     }
 
     if (winner === "white") {
@@ -1101,6 +1127,9 @@ export default function GameScreen() {
 
   const applyHumanStep = (step: MoveStep) => {
     if (!turnCtx) return;
+    if (step.hit && turnCtx.player === "white") {
+      void recordMissionEvent("checkerHit").then(announceMissions);
+    }
     const beforeBoard = applyTurn(turnCtx.startBoard, turnCtx.steps);
     triggerFlyers(beforeBoard, step);
     const newSteps = [...turnCtx.steps, step];
@@ -1120,6 +1149,11 @@ export default function GameScreen() {
         if (graded.grade === "perfect" || graded.grade === "good") {
           playWinSound(soundOnRef.current);
           hapticNotify(Haptics.NotificationFeedbackType.Success);
+          void recordMissionEvent(
+            "puzzleSolved",
+            1,
+            `scenario:${scenario?.id ?? "x"}`,
+          ).then(announceMissions);
         } else {
           hapticNotify(Haptics.NotificationFeedbackType.Warning);
         }
@@ -1129,6 +1163,9 @@ export default function GameScreen() {
         gameMode === "bot"
           ? gradeMove(beforeBoard, turnCtx.player, turnCtx.dice, newSteps)
           : null;
+      if (graded && graded.grade === "perfect" && turnCtx.player === "white") {
+        void recordMissionEvent("perfectMove").then(announceMissions);
+      }
       if (graded) {
         setLastGrade(graded.grade);
         endTurnToNext(
@@ -1591,21 +1628,21 @@ export default function GameScreen() {
               </Text>
               {phase === "game-over" ? (
                 <Pressable accessibilityRole="button"
-                  style={styles.primaryButton}
+                  style={styles.resultPrimary}
                   onPress={() => startGame(gameNumber + 1)}
                 >
-                  <Text style={styles.primaryButtonText}>Sonraki Oyun</Text>
+                  <Text style={styles.resultPrimaryText}>Sonraki Oyun</Text>
                 </Pressable>
               ) : (
                 <>
-                  <Pressable accessibilityRole="button" style={styles.primaryButton} onPress={startMatch}>
-                    <Text style={styles.primaryButtonText}>Yeni Maç</Text>
+                  <Pressable accessibilityRole="button" style={styles.resultPrimary} onPress={startMatch}>
+                    <Text style={styles.resultPrimaryText}>Yeni Maç</Text>
                   </Pressable>
                   <Pressable accessibilityRole="button"
-                    style={styles.secondaryButton}
+                    style={styles.resultSecondary}
                     onPress={() => goBackSafe()}
                   >
-                    <Text style={styles.secondaryButtonText}>Ana Ekrana Dön</Text>
+                    <Text style={styles.resultSecondaryText}>Ana Ekrana Dön</Text>
                   </Pressable>
                 </>
               )}
@@ -1844,6 +1881,11 @@ export default function GameScreen() {
           </View>
         ) : null}
         <View style={[styles.sideColumn, isWideLayout && styles.sideColumnWide]}>
+        {missionToast ? (
+          <Text style={styles.missionToast} accessibilityLiveRegion="polite">
+            {missionToast}
+          </Text>
+        ) : null}
         <Text style={styles.message}>{message}</Text>
 
         {/* Zarlar artık tahta üzerinde gösteriliyor (BoardDice) */}
@@ -2041,358 +2083,397 @@ export default function GameScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  container: {
-    flex: 1,
-    padding: spacing.sm,
-    gap: spacing.sm,
-    alignItems: "center",
-  },
-  containerWide: {
-    flexDirection: "row",
-    alignItems: "stretch",
-  },
-  sideColumn: {
-    width: "100%",
-    gap: 10,
-  },
-  sideColumnWide: {
-    width: 240,
-    flexShrink: 0,
-  },
-  boardArea: {
-    flex: 1,
-    width: "100%",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  sideRail: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    justifyContent: "center",
-    gap: 6,
-  },
-  sideRailRight: {
-    right: spacing.md,
-    justifyContent: "flex-start",
-    // Sol raydaki geri/ses satırı + başlık yüksekliği: kartlar aynı hizada
-    paddingTop: 60,
-  },
-  sideRailLeft: {
-    left: spacing.md,
-    justifyContent: "flex-start",
-    paddingTop: spacing.sm,
-  },
-  railTopRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    width: "100%",
-  },
-  railTitle: {
-    color: colors.creamDim,
-    fontSize: 12,
-    fontFamily: fonts.heading,
-    letterSpacing: 1.5,
-    textAlign: "center",
-  },
-  sideCard: {
-    backgroundColor: colors.panel,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    borderRadius: 14,
-    paddingVertical: 6,
-    paddingHorizontal: 8,
-    alignItems: "center",
-    gap: 1,
-    width: "100%",
-  },
-  topBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    width: "100%",
-  },
-  topBarTitle: {
-    color: colors.cream,
-    fontSize: 15,
-    fontFamily: fonts.heading,
-    letterSpacing: 0.5,
-  },
-  iconButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.panel,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  scoreboard: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    width: "100%",
-    backgroundColor: colors.panel,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  message: {
-    color: colors.cream,
-    fontSize: 14,
-    lineHeight: 19,
-    fontFamily: fonts.bodySemi,
-    textAlign: "center",
-    minHeight: 40,
-  },
-  /* Zar stilleri components/Dice.tsx içinde */
-  panel: {
-    width: "100%",
-    backgroundColor: colors.panel,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 16,
-    padding: spacing.md,
-    gap: spacing.sm,
-  },
-  panelLabel: {
-    color: colors.creamDim,
-    fontFamily: fonts.bodyBold,
-    fontSize: 14,
-  },
-  panelText: { color: colors.cream, fontSize: 15, fontFamily: fonts.body },
-  outcomeText: {
-    color: colors.goldBright,
-    fontSize: 19,
-    fontFamily: fonts.heading,
-    textAlign: "center",
-  },
-  primaryButton: {
-    backgroundColor: colors.gold,
-    borderRadius: 999,
-    paddingVertical: 8,
-    minHeight: 40,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    width: "100%",
-  },
-  primaryButtonText: {
-    color: colors.onPrimary,
-    fontFamily: fonts.heading,
-    fontSize: 13,
-  },
-  secondaryButton: {
-    borderRadius: 999,
-    paddingVertical: 7,
-    minHeight: 38,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    width: "100%",
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.panel,
-  },
-  secondaryButtonText: {
-    color: colors.cream,
-    fontSize: 12,
-    fontFamily: fonts.bodyBold,
-  },
-  buttonDisabled: { opacity: 0.45 },
-  pressed: { opacity: 0.85, transform: [{ scale: 0.97 }] },
-  headerSoundButton: { marginRight: 4, padding: 6 },
-  scoreboardWide: {
-    flexDirection: "column",
-    alignItems: "center",
-    gap: 6,
-    paddingVertical: 10,
-  },
-  playerSide: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  playerSideWide: {
-    width: "100%",
-    justifyContent: "space-between",
-  },
-  playerSideText: { alignItems: "flex-end" },
-  playerName: {
-    color: colors.cream,
-    fontSize: 13,
-    fontFamily: fonts.heading,
-  },
-  avatar: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    borderWidth: 2,
-    borderColor: "#141414",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarWhite: { backgroundColor: "#FFFDF5" },
-  avatarBlack: { backgroundColor: "#17100B" },
-  avatarActive: {
-    borderColor: "#E3B341",
-    borderWidth: 3,
-    shadowColor: "#E3B341",
-    shadowOpacity: 0.55,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 6,
-  },
-  scoreCenter: { alignItems: "center", gap: 3 },
-  scoreRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
-  scoreBig: {
-    color: colors.cream,
-    fontSize: 17,
-    fontFamily: fonts.heading,
-    fontVariant: ["tabular-nums"],
-  },
-  scoreDash: {
-    color: colors.creamDim,
-    fontSize: 15,
-    fontFamily: fonts.heading,
-  },
-  dotsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-  },
-  dot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    borderWidth: 1,
-    borderColor: "#141414",
-  },
-  dotFilled: { backgroundColor: "#E3B341" },
-  dotEmpty: { backgroundColor: "transparent" },
-  dotSep: { width: 8, height: 1 },
-  matchSub: {
-    color: colors.creamDim,
-    fontSize: 11,
-    fontFamily: fonts.bodySemi,
-  },
-  chipSlot: {
-    minHeight: 24,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  cubeChip: {
-    backgroundColor: "#E3B341",
-    borderWidth: 1,
-    borderColor: "#141414",
-    borderRadius: 999,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    marginTop: 2,
-  },
-  cubeChipText: {
-    color: "#141414",
-    fontSize: 11,
-    fontFamily: fonts.heading,
-  },
-  pipText: {
-    color: colors.creamDim,
-    fontSize: 11,
-    fontFamily: fonts.bodySemi,
-  },
-  scoreSide: { alignItems: "flex-end" },
-  controlsRow: { flexDirection: "row", gap: spacing.sm, width: "100%" },
-  phaseSlot: { minHeight: 92 },
-  phaseSlotOff: { minHeight: 0 },
-  resignText: { color: colors.danger },
-  ghostActive: { borderColor: "#E3B341" },
-  validMarker: {
-    position: "absolute",
-    borderWidth: 2.5,
-    borderColor: "#E3B341",
-  },
-  resultCard: {
-    position: "absolute",
-    left: "12%",
-    right: "12%",
-    top: "32%",
-    backgroundColor: "rgba(20,16,12,0.95)",
-    borderWidth: 2,
-    borderColor: "#E3B341",
-    borderRadius: 18,
-    padding: spacing.lg,
-    alignItems: "center",
-    gap: spacing.sm,
-    shadowColor: "#000000",
-    shadowOpacity: 0.5,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 12,
-  },
-  resultTitle: {
-    color: "#E3B341",
-    fontSize: 24,
-    fontFamily: fonts.heading,
-    textAlign: "center",
-  },
-  resultSub: {
-    color: "#F5EFE2",
-    fontSize: 15,
-    fontFamily: fonts.body,
-    textAlign: "center",
-  },
-  resultScore: {
-    color: "#C9A227",
-    fontSize: 14,
-    fontFamily: fonts.bodyBold,
-    textAlign: "center",
-  },
-  buttonRow: { flexDirection: "row", gap: spacing.sm, width: "100%" },
-  rowFlex: { flex: 1 },
-  banner: {
-    alignSelf: "center",
-    backgroundColor: "#141414",
-    color: "#E3B341",
-    fontFamily: fonts.heading,
-    fontSize: 15,
-    letterSpacing: 2,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: 8,
-    overflow: "hidden",
-  },
-  cubeFace: {
-    width: 38,
-    height: 38,
-    borderRadius: 9,
-    backgroundColor: "#FFFEF9",
-    borderWidth: 1.5,
-    borderColor: "#141414",
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000000",
-    shadowOpacity: 0.35,
-    shadowRadius: 5,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 5,
-  },
-  cubeText: {
-    color: "#141414",
-    fontFamily: fonts.heading,
-    fontSize: 16,
-  },
-  waiting: {
-    color: colors.cream,
-    fontFamily: fonts.bodyBold,
-    fontSize: 13,
-    minHeight: 38,
-    textAlign: "center",
-  },
+const gameStyles = (colors: Palette) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.bg },
+    container: {
+      flex: 1,
+      padding: spacing.sm,
+      gap: spacing.sm,
+      alignItems: "center",
+    },
+    containerWide: {
+      flexDirection: "row",
+      alignItems: "stretch",
+    },
+    sideColumn: {
+      width: "100%",
+      gap: 10,
+    },
+    sideColumnWide: {
+      width: 240,
+      flexShrink: 0,
+    },
+    boardArea: {
+      flex: 1,
+      width: "100%",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    sideRail: {
+      position: "absolute",
+      top: 0,
+      bottom: 0,
+      justifyContent: "center",
+      gap: 6,
+    },
+    sideRailRight: {
+      right: spacing.md,
+      justifyContent: "flex-start",
+      // Sol raydaki geri/ses satırı + başlık yüksekliği: kartlar aynı hizada
+      paddingTop: 60,
+    },
+    sideRailLeft: {
+      left: spacing.md,
+      justifyContent: "flex-start",
+      paddingTop: spacing.sm,
+    },
+    railTopRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      width: "100%",
+    },
+    railTitle: {
+      color: colors.creamDim,
+      fontSize: 10,
+      fontFamily: fonts.bodyBold,
+      letterSpacing: 2,
+      textTransform: "uppercase",
+      textAlign: "center",
+    },
+    sideCard: {
+      paddingVertical: 2,
+      paddingHorizontal: 0,
+      alignItems: "center",
+      gap: 2,
+      width: "100%",
+    },
+    topBar: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      width: "100%",
+    },
+    topBarTitle: {
+      color: colors.cream,
+      fontSize: 17,
+      fontFamily: fonts.heading,
+      letterSpacing: 1.4,
+    },
+    iconButton: {
+      width: 40,
+      height: 40,
+      borderRadius: radius.sm,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    scoreboard: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      width: "100%",
+      borderBottomWidth: 1,
+      borderBottomColor: colors.hairline,
+      paddingHorizontal: 2,
+      paddingVertical: 6,
+    },
+    message: {
+      color: colors.cream,
+      fontSize: 13,
+      lineHeight: 18,
+      fontFamily: fonts.bodyMedium,
+      textAlign: "center",
+      minHeight: 36,
+    },
+    missionToast: {
+      alignSelf: "center",
+      backgroundColor: colors.gold,
+      color: colors.onPrimary,
+      fontSize: 11,
+      fontFamily: fonts.bodyBold,
+      borderRadius: radius.sm,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      overflow: "hidden",
+      textAlign: "center",
+      marginBottom: 4,
+    },
+    /* Zar stilleri components/Dice.tsx içinde */
+    panel: {
+      width: "100%",
+      borderTopWidth: 1,
+      borderTopColor: colors.hairline,
+      paddingVertical: 8,
+      gap: 8,
+    },
+    panelLabel: {
+      color: colors.creamDim,
+      fontFamily: fonts.bodyBold,
+      fontSize: 12,
+    },
+    panelText: { color: colors.cream, fontSize: 13, fontFamily: fonts.body },
+    outcomeText: {
+      color: colors.goldBright,
+      fontSize: 22,
+      fontFamily: fonts.heading,
+      textAlign: "center",
+    },
+    primaryButton: {
+      backgroundColor: colors.primary,
+      borderRadius: radius.md,
+      paddingVertical: 10,
+      minHeight: 42,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      width: "100%",
+    },
+    primaryButtonText: {
+      color: colors.onPrimarySolid,
+      fontFamily: fonts.heading,
+      fontSize: 15,
+      letterSpacing: 0.4,
+    },
+    secondaryButton: {
+      borderRadius: radius.md,
+      paddingVertical: 8,
+      minHeight: 40,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      width: "100%",
+      borderWidth: 1,
+      borderColor: colors.hairline,
+    },
+    secondaryButtonText: {
+      color: colors.cream,
+      fontSize: 12,
+      fontFamily: fonts.bodySemi,
+    },
+    buttonDisabled: { opacity: 0.45 },
+    pressed: { opacity: 0.85, transform: [{ scale: 0.97 }] },
+    headerSoundButton: { marginRight: 4, padding: 6 },
+    scoreboardWide: {
+      flexDirection: "column",
+      alignItems: "center",
+      gap: 6,
+      paddingVertical: 10,
+    },
+    playerSide: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+    },
+    playerSideWide: {
+      width: "100%",
+      justifyContent: "space-between",
+    },
+    playerSideText: { alignItems: "flex-end" },
+    playerName: {
+      color: colors.cream,
+      fontSize: 14,
+      fontFamily: fonts.heading,
+      letterSpacing: 0.6,
+    },
+    avatar: {
+      width: 30,
+      height: 30,
+      borderRadius: 15,
+      borderWidth: 2,
+      borderColor: "#141414",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    avatarWhite: { backgroundColor: "#FFFDF5" },
+    avatarBlack: { backgroundColor: "#17100B" },
+    avatarActive: {
+      borderColor: "#E3B341",
+      borderWidth: 3,
+      shadowColor: "#E3B341",
+      shadowOpacity: 0.55,
+      shadowRadius: 8,
+      shadowOffset: { width: 0, height: 3 },
+      elevation: 6,
+    },
+    scoreCenter: { alignItems: "center", gap: 3 },
+    scoreRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
+    scoreBig: {
+      color: colors.cream,
+      fontSize: 19,
+      fontFamily: fonts.heading,
+      fontVariant: ["tabular-nums"],
+    },
+    scoreDash: {
+      color: colors.creamDim,
+      fontSize: 14,
+      fontFamily: fonts.heading,
+    },
+    dotsRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 3,
+    },
+    dot: {
+      width: 7,
+      height: 7,
+      borderRadius: 4,
+      borderWidth: 1,
+      borderColor: colors.hairline,
+    },
+    dotFilled: { backgroundColor: colors.gold },
+    dotEmpty: { backgroundColor: "transparent" },
+    dotSep: { width: 8, height: 1 },
+    matchSub: {
+      color: colors.creamDim,
+      fontSize: 9,
+      fontFamily: fonts.bodySemi,
+      letterSpacing: 1,
+      textTransform: "uppercase",
+    },
+    chipSlot: {
+      minHeight: 24,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    cubeChip: {
+      backgroundColor: colors.gold,
+      borderWidth: 1,
+      borderColor: colors.hairline,
+      borderRadius: 999,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: 2,
+      marginTop: 2,
+    },
+    cubeChipText: {
+      color: colors.onPrimary,
+      fontSize: 11,
+      fontFamily: fonts.heading,
+    },
+    pipText: {
+      color: colors.creamDim,
+      fontSize: 10,
+      fontFamily: fonts.bodySemi,
+      fontVariant: ["tabular-nums"],
+    },
+    scoreSide: { alignItems: "flex-end" },
+    controlsRow: { flexDirection: "row", gap: spacing.sm, width: "100%" },
+    phaseSlot: { minHeight: 92 },
+    phaseSlotOff: { minHeight: 0 },
+    resignText: { color: colors.danger },
+    ghostActive: { borderColor: colors.gold, borderWidth: 1.5 },
+    validMarker: {
+      position: "absolute",
+      borderWidth: 2.5,
+      borderColor: "#E3B341",
+    },
+    resultCard: {
+      position: "absolute",
+      left: "12%",
+      right: "12%",
+      top: "32%",
+      backgroundColor: "rgba(20,16,12,0.95)",
+      borderWidth: 2,
+      borderColor: "#E3B341",
+      borderRadius: 18,
+      padding: spacing.lg,
+      alignItems: "center",
+      gap: spacing.sm,
+      shadowColor: "#000000",
+      shadowOpacity: 0.5,
+      shadowRadius: 18,
+      shadowOffset: { width: 0, height: 8 },
+      elevation: 12,
+    },
+    resultTitle: {
+      color: "#E3B341",
+      fontSize: 24,
+      fontFamily: fonts.heading,
+      textAlign: "center",
+    },
+    resultSub: {
+      color: "#F5EFE2",
+      fontSize: 15,
+      fontFamily: fonts.body,
+      textAlign: "center",
+    },
+    resultScore: {
+      color: "#C9A227",
+      fontSize: 14,
+      fontFamily: fonts.bodyBold,
+      textAlign: "center",
+    },
+    buttonRow: { flexDirection: "row", gap: spacing.sm, width: "100%" },
+    resultPrimary: {
+      backgroundColor: colors.gold,
+      borderRadius: radius.sm,
+      paddingVertical: 10,
+      minHeight: 42,
+      alignItems: "center",
+      justifyContent: "center",
+      width: "100%",
+    },
+    resultPrimaryText: {
+      color: colors.onPrimary,
+      fontFamily: fonts.heading,
+      fontSize: 15,
+      letterSpacing: 0.4,
+    },
+    resultSecondary: {
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: "rgba(245,239,226,0.35)",
+      paddingVertical: 9,
+      minHeight: 40,
+      alignItems: "center",
+      justifyContent: "center",
+      width: "100%",
+    },
+    resultSecondaryText: {
+      color: "#F5EFE2",
+      fontSize: 12,
+      fontFamily: fonts.bodySemi,
+    },
+    rowFlex: { flex: 1 },
+    banner: {
+      alignSelf: "center",
+      backgroundColor: "#141414",
+      color: "#E3B341",
+      fontFamily: fonts.heading,
+      fontSize: 15,
+      letterSpacing: 2,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.xs,
+      borderRadius: 8,
+      overflow: "hidden",
+    },
+    cubeFace: {
+      width: 38,
+      height: 38,
+      borderRadius: 9,
+      backgroundColor: "#FFFEF9",
+      borderWidth: 1.5,
+      borderColor: "#141414",
+      alignItems: "center",
+      justifyContent: "center",
+      shadowColor: "#000000",
+      shadowOpacity: 0.35,
+      shadowRadius: 5,
+      shadowOffset: { width: 0, height: 2 },
+      elevation: 5,
+    },
+    cubeText: {
+      color: "#141414",
+      fontFamily: fonts.heading,
+      fontSize: 16,
+    },
+    waiting: {
+      color: colors.creamDim,
+      fontFamily: fonts.bodySemi,
+      fontSize: 12,
+      letterSpacing: 0.6,
+      minHeight: 28,
+      textAlign: "center",
+    },
 });

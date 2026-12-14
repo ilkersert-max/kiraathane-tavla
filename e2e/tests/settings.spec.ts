@@ -17,4 +17,25 @@ test.describe("Ayarlar", () => {
     await page.reload();
     await expect(page.getByRole("switch", { name: "Titreşim" })).not.toBeChecked();
   });
+
+  test("tema seçimi kalıcı ve zemine uygulanır @smoke", async ({ page }) => {
+    const home = new HomePage(page);
+    await home.goto();
+    await home.openSettings();
+
+    const background = () =>
+      page
+        .getByTestId("settings-screen")
+        .evaluate((el) => getComputedStyle(el).backgroundColor);
+
+    // Varsayılan gündüz teması: krem zemin.
+    await expect.poll(background).toBe("rgb(244, 235, 217)");
+
+    await page.getByRole("button", { name: "Kulüp" }).click();
+    // Gece teması: ceviz zemin.
+    await expect.poll(background).toBe("rgb(23, 16, 9)");
+
+    await page.reload();
+    await expect.poll(background).toBe("rgb(23, 16, 9)");
+  });
 });

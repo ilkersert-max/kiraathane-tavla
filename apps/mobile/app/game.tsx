@@ -672,6 +672,11 @@ export default function GameScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedFrom, turnCtx?.steps.length, board]);
 
+  /** Sürüklenebilir kaynaklar (puanlar + bar). */
+  const draggableSources = [
+    ...new Set(nextCandidates.map((m) => m.from)),
+  ];
+
   // Tahta üzerinde gösterilecek zarlar (kullanılanlar adım adım düşer)
   const humanDiceItems: BoardDieItem[] = turnCtx
     ? (() => {
@@ -1223,9 +1228,21 @@ export default function GameScreen() {
     if (target.kind === "point" && tryApply(fromCode)) return;
 
     if (ownAt(fromCode)) {
+      // Seçili pulu tekrar tıklayınca cebe koy (bearing-off mümkünse)
+      if (selectedFrom === fromCode) {
+        const offCode = active === "black" ? 25 : 0;
+        if (tryApply(offCode)) return;
+      }
       if (nextCandidates.some((m) => m.from === fromCode)) {
         hapticImpact(Haptics.ImpactFeedbackStyle.Light);
         setSelectedFrom(fromCode);
+        if (
+          nextCandidates.some(
+            (m) => m.from === fromCode && (m.to === 0 || m.to === 25),
+          )
+        ) {
+          setMessage("Cebe atmak için taşı tekrar tıklayın ya da tepsiye sürükleyin.");
+        }
       } else {
         setSelectedFrom(null);
         shakeBoard();
@@ -1240,6 +1257,41 @@ export default function GameScreen() {
       hapticNotify(Haptics.NotificationFeedbackType.Warning);
       setMessage("Önce kendi taşlarından birini seç.");
     }
+  };
+
+  /** Sürükle-bırak başlangıcı: kaynak pulu seçer (hedef vurguları açılır). */
+  const handleDragStart = (target: TapTarget) => {
+    if (phase !== "human-move" || !turnCtx) return;
+    const code =
+      target.kind === "bar"
+        ? -1
+        : target.kind === "point"
+          ? target.point
+          : null;
+    if (code === null) return;
+    if (!nextCandidates.some((m) => m.from === code)) return;
+    if (code !== selectedFrom) {
+      hapticImpact(Haptics.ImpactFeedbackStyle.Light);
+      setSelectedFrom(code);
+    }
+  };
+
+  /** Sürükle-bırak bitişi: hedef geçerliyse tek adım uygular, değilse geri bırakır. */
+  const handleDragEnd = (target: TapTarget) => {
+    if (phase !== "human-move" || !turnCtx || selectedFrom === null) return;
+    if (target.kind === "bar" || target.kind === "none") return;
+    const dest =
+      target.kind === "off"
+        ? turnCtx.player === "black"
+          ? 25
+          : 0
+        : target.point;
+    if (dest === selectedFrom) return;
+    const move = preferredMove(
+      nextCandidates.filter((m) => m.from === selectedFrom && m.to === dest),
+    );
+    if (!move) return;
+    applyHumanStep(move);
   };
 
   const undoStep = () => {
@@ -1535,7 +1587,10 @@ export default function GameScreen() {
             selectedFrom={selectedFrom}
             destinations={showValidMoves ? destinations : []}
             flipped={boardFlipped}
+            draggableSources={draggableSources}
             onTap={handleTap}
+            onDragStart={handleDragStart}
+            onDragEnd={handleDragEnd}
           />
           {/* Zarlar tahta üzerinde yuvarlanarak atılır */}
           {turnCtx ? (

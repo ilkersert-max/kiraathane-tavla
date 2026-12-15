@@ -172,8 +172,12 @@ export function hitTest(layout: BoardLayout, x: number, y: number): TapTarget {
 
   if (x >= bx && x <= bx + layout.barWidth && inRows) return { kind: "bar" };
 
+  // Cep şeritleri ince; dokunma alanı dikeyde birkaç px genişletilir
   const inTray = (t: { x: number; y: number; width: number; height: number }) =>
-    x >= t.x && x <= t.x + t.width && y >= t.y && y <= t.y + t.height;
+    x >= t.x &&
+    x <= t.x + t.width &&
+    y >= t.y - 5 &&
+    y <= t.y + t.height + 5;
   if (inTray(layout.offTrayWhite) || inTray(layout.offTrayBlack)) {
     return { kind: "off" };
   }

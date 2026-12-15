@@ -1,5 +1,10 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import Animated, {
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+} from "react-native-reanimated";
 import {
   Canvas,
   Circle,
@@ -41,7 +46,11 @@ interface TavlaBoardProps {
   flipped?: boolean;
   /** Menü sahnesi gibi dekoratif kullanımda sayı katmanını gizler. */
   decorative?: boolean;
+  /** Sürüklenebilir kaynaklar: puanlar (1..24) ve/veya -1 (bar). */
+  draggableSources?: number[];
   onTap: (target: TapTarget) => void;
+  onDragStart?: (target: TapTarget) => void;
+  onDragEnd?: (target: TapTarget) => void;
 }
 
 function trianglePath(
@@ -118,20 +127,105 @@ export function TavlaBoard({
   destinations,
   flipped = false,
   decorative = false,
+  draggableSources,
   onTap,
+  onDragStart,
+  onDragEnd,
 }: TavlaBoardProps) {
   const layout = useMemo(
     () => computeLayout(width, height, flipped),
     [width, height, flipped],
   );
 
-  const tapGesture = useMemo(
+  // --- Sürükle-bırak: hayalet pul konumu (UI thread) + kaynak durumu (JS) ---
+  const ghostX = useSharedValue(0);
+  const ghostY = useSharedValue(0);
+  const ghostOpacity = useSharedValue(0);
+  const dragStartX = useSharedValue(0);
+  const dragStartY = useSharedValue(0);
+  const dragMoved = useSharedValue(0);
+  const [dragCode, setDragCode] = useState<number | null>(null);
+  const [dragIsWhite, setDragIsWhite] = useState(true);
+
+  const beginDragJS = (target: TapTarget, code: number, isWhite: boolean) => {
+    setDragCode(code);
+    setDragIsWhite(isWhite);
+    onDragStart?.(target);
+  };
+  const endDragJS = (target: TapTarget) => {
+    setDragCode(null);
+    onDragEnd?.(target);
+    setTimeout(() => {
+      dragMoved.value = 0;
+    }, 120);
+  };
+
+  const panGesture = useMemo(
     () =>
-      Gesture.Tap().onEnd((event) => {
-        onTap(enhanceTap(layout, board, event.x, event.y));
-      }),
-    [layout, onTap],
+      Gesture.Pan()
+        .minDistance(6)
+        .onBegin((event) => {
+          dragStartX.value = event.x;
+          dragStartY.value = event.y;
+          dragMoved.value = 0;
+          const target = enhanceTap(layout, board, event.x, event.y);
+          const code =
+            target.kind === "bar"
+              ? -1
+              : target.kind === "point"
+                ? target.point
+                : null;
+          if (code === null || !draggableSources?.includes(code)) return;
+          const isWhite =
+            code === -1
+              ? board.bar.white > 0
+              : (board.points[code - 1] ?? 0) > 0;
+          ghostX.value = event.x;
+          ghostY.value = event.y;
+          ghostOpacity.value = 1;
+          runOnJS(beginDragJS)(target, code, isWhite);
+        })
+        .onUpdate((event) => {
+          if (ghostOpacity.value === 0) return;
+          const dx = event.x - dragStartX.value;
+          const dy = event.y - dragStartY.value;
+          if (dx * dx + dy * dy > 100) dragMoved.value = 1;
+          ghostX.value = event.x;
+          ghostY.value = event.y;
+        })
+        .onEnd((event) => {
+          const wasDrag = dragMoved.value === 1 && ghostOpacity.value === 1;
+          ghostOpacity.value = 0;
+          if (!wasDrag) return;
+          const target = hitTest(layout, event.x, event.y);
+          runOnJS(endDragJS)(target);
+        }),
+    // Jestler her render yenilenir (beginDragJS/endDragJS kapanımları güncel kalsın)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [layout, board, draggableSources, onDragStart, onDragEnd],
   );
+
+  const boardGesture = useMemo(
+    () =>
+      Gesture.Simultaneous(
+        Gesture.Tap().onEnd((event) => {
+          if (dragMoved.value === 1) return;
+          onTap(enhanceTap(layout, board, event.x, event.y));
+        }),
+        panGesture,
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [layout, board, onTap, panGesture],
+  );
+
+  const ghostStyle = useAnimatedStyle(() => ({
+    opacity: ghostOpacity.value,
+    transform: [
+      { translateX: ghostX.value - layout.checkerR },
+      { translateY: ghostY.value - layout.checkerR },
+      { scale: 1.14 },
+    ],
+  }));
 
   const r = layout.checkerR;
   const destinationSet = new Set(destinations);
@@ -289,7 +383,7 @@ export function TavlaBoard({
 
   return (
     <View style={[{ width, height }, styles.boardShadow]}>
-      <GestureDetector gesture={tapGesture}>
+      <GestureDetector gesture={boardGesture}>
         <Canvas style={{ width, height }}>
           {/* Ceviz çerçeve + damar çizgileri */}
           <RoundedRect x={0} y={0} width={width} height={height} r={16}>
@@ -669,6 +763,8 @@ export function TavlaBoard({
             const vp = visualPoint(point, layout.flipped);
             const elements = [];
             for (let i = 0; i < n; i++) {
+              // Sürüklenen pulun üstteki taşı hayaletle birlikte gizlenir
+              if (dragCode === point && i === n - 1) continue;
               // 5'e kadar doğal dizilim; 6+ pullar ikinci kat (bindirme) olur
               const baseIdx = Math.min(i, 4);
               let pos = checkerPosition(
@@ -712,6 +808,12 @@ export function TavlaBoard({
             const visible = Math.min(n, 5);
             const arr = [];
             for (let i = 0; i < visible; i++) {
+              if (
+                dragCode === -1 &&
+                (player === "white") === dragIsWhite &&
+                i === visible - 1
+              )
+                continue;
               const pos = barCheckerPosition(layout, player, i, n);
               const br = Math.min(r, layout.barWidth / 2 - 3);
               arr.push(
@@ -835,6 +937,33 @@ export function TavlaBoard({
           })}
         </Canvas>
       </GestureDetector>
+
+      {/* Sürüklenen pulun hayaleti */}
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.dragGhost,
+          {
+            width: layout.checkerR * 2,
+            height: layout.checkerR * 2,
+            borderRadius: layout.checkerR,
+            backgroundColor: dragIsWhite ? "#FFFDF5" : "#17100B",
+            borderColor: dragIsWhite ? "#8A6D3B" : "#C9A227",
+          },
+          ghostStyle,
+        ]}
+      >
+        <View
+          style={[
+            styles.dragGhostInner,
+            {
+              borderColor: dragIsWhite
+                ? "rgba(138,109,59,0.4)"
+                : "rgba(255,230,180,0.4)",
+            },
+          ]}
+        />
+      </Animated.View>
 
       {/* Puan numaraları: üçgen uçlarının boş alanlarında */}
       {decorative ? null : (
@@ -1004,5 +1133,24 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     textAlign: "center",
     color: "#2E1C11",
+  },
+  dragGhost: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    borderWidth: 2,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000000",
+    shadowOpacity: 0.45,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 12,
+  },
+  dragGhostInner: {
+    width: "62%",
+    height: "62%",
+    borderRadius: 99,
+    borderWidth: 1.2,
   },
 });

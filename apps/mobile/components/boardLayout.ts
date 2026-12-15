@@ -5,6 +5,9 @@ export interface BoardLayout {
   height: number;
   pad: number;
   barWidth: number;
+  /** Üst/alt toplama şeritlerinin yüksekliği. */
+  trayH: number;
+  trayGap: number;
   innerX0: number;
   innerY0: number;
   innerW: number;
@@ -33,23 +36,24 @@ export function computeLayout(
   height: number,
   flipped = false,
 ): BoardLayout {
-  const pad = 16;
-  const barWidth = Math.max(28, width * 0.075);
-  // Kenar hazneleri: sol=siyah, sağ=beyaz (dikey sütunlar)
-  const trayW = Math.min(64, Math.max(40, Math.round(width * 0.085)));
-  const trayGap = 10;
-  const innerX0 = pad + trayW + trayGap;
-  const innerW = width - pad * 2 - trayW * 2 - trayGap * 2;
-  const innerH = height - pad * 2;
+  const pad = 12;
+  const barWidth = Math.max(26, width * 0.07);
+  // Toplama cepleri yanlarda değil, üst/alt yatay şeritlerde:
+  // oyun alanı tam genişliği kullanır, sütunlar/pullar büyür.
+  const trayH = Math.round(Math.min(38, Math.max(26, height * 0.07)));
+  const trayGap = 6;
+  const innerX0 = pad;
+  const innerY0 = pad + trayH + trayGap;
+  const innerW = width - pad * 2;
+  const innerH = height - pad * 2 - trayH * 2 - trayGap * 2;
   const colW = (innerW - barWidth) / 12;
-  const midH = innerH * 0.13;
+  const midH = innerH * 0.12;
   const rowH = (innerH - midH) / 2;
-  const topRowY = pad;
-  const midY = pad + rowH;
+  const topRowY = innerY0;
+  const midY = innerY0 + rowH;
   const bottomRowY = midY + midH;
   const checkerR = Math.max(9, Math.min(colW / 2 - 2, rowH / 10 - 1.5));
-  const trayDiscR = Math.min(checkerR, trayW / 2 - 5);
-  const offW = trayW;
+  const trayDiscR = Math.min(checkerR, trayH / 2 - 3);
   const pointCenters = Array.from({ length: 24 }, (_, i) => {
     const point = i + 1;
     const vp = flipped ? 25 - point : point;
@@ -61,24 +65,26 @@ export function computeLayout(
     const isTop = vp > 12;
     return {
       x: cx,
-      y: isTop ? pad + 2 : pad + innerH - 2,
+      y: isTop ? innerY0 + 2 : innerY0 + innerH - 2,
       direction: (isTop ? 1 : -1) as 1 | -1,
     };
   });
-  const leftTray = { x: pad, y: pad, width: offW, height: innerH };
-  const rightTray = {
-    x: innerX0 + innerW + trayGap,
-    y: pad,
-    width: offW,
-    height: innerH,
+  const topTray = { x: pad, y: pad, width: innerW, height: trayH };
+  const bottomTray = {
+    x: pad,
+    y: pad + trayH + trayGap + innerH + trayGap,
+    width: innerW,
+    height: trayH,
   };
   return {
     width,
     height,
     pad,
     barWidth,
+    trayH,
+    trayGap,
     innerX0,
-    innerY0: pad,
+    innerY0,
     innerW,
     innerH,
     colW,
@@ -92,10 +98,38 @@ export function computeLayout(
     trayDiscR,
     flipped,
     pointCenters,
-    offTrayWhite: flipped ? leftTray : rightTray,
-    offTrayBlack: flipped ? rightTray : leftTray,
+    offTrayWhite: flipped ? topTray : bottomTray,
+    offTrayBlack: flipped ? bottomTray : topTray,
     // Geriye uyumluluk: varsayılan hazne beyazınki
-    offTray: flipped ? leftTray : rightTray,
+    offTray: flipped ? topTray : bottomTray,
+  };
+}
+
+/**
+ * Cep şeridindeki `index`-inci pulun merkezi.
+ * Üst şerit soldan sağa, alt şerit sağdan sola dizilir (180° çevirme simetrisi).
+ * Adım, taşma olmaması için 15 pul kapasitesine göre sabitlenir;
+ * böylece pul sayısı artsa bile öncekiler yer değiştirmez.
+ */
+export function trayDiscPosition(
+  layout: BoardLayout,
+  player: Player,
+  index: number,
+): { x: number; y: number } {
+  const tray =
+    player === "white" ? layout.offTrayWhite : layout.offTrayBlack;
+  const r = layout.trayDiscR;
+  const isTopTray = tray.y < layout.height / 2;
+  const diameter = r * 2;
+  const maxSpan = Math.max(0, tray.width - 12 - diameter);
+  const step = Math.min(diameter * 0.85, 14 > 0 ? maxSpan / 14 : 0);
+  const direction = isTopTray ? 1 : -1;
+  const startX = isTopTray
+    ? tray.x + 6 + r
+    : tray.x + tray.width - 6 - r;
+  return {
+    x: startX + direction * index * step,
+    y: tray.y + tray.height / 2,
   };
 }
 

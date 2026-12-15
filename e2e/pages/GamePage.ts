@@ -44,22 +44,25 @@ export class GamePage {
     // (sabit kesirler dar mobil tahtada sütunları ıskalıyor).
     const W = box.width;
     const H = box.height;
-    const pad = 16;
-    const trayW = Math.min(64, Math.max(40, Math.round(W * 0.085)));
-    const trayGap = 10;
-    const innerX0 = pad + trayW + trayGap;
-    const innerW = W - pad * 2 - trayW * 2 - trayGap * 2;
-    const barW = Math.max(28, W * 0.075);
+    // boardLayout.ts computeLayout ile aynı oranlar (cep şeritleri üst/altta)
+    const pad = 12;
+    const trayH = Math.round(Math.min(38, Math.max(26, H * 0.07)));
+    const trayGap = 6;
+    const innerX0 = pad;
+    const innerY0 = pad + trayH + trayGap;
+    const innerW = W - pad * 2;
+    const innerH = H - pad * 2 - trayH * 2 - trayGap * 2;
+    const barW = Math.max(26, W * 0.07);
     const colW = (innerW - barW) / 12;
     const colX = (col: number) =>
       col < 6
         ? innerX0 + col * colW + colW / 2
         : innerX0 + 6 * colW + barW + (col - 6) * colW + colW / 2;
     const pointColumn = (p: number) => (p <= 12 ? 12 - p : p - 13);
-    const rowH = (H - pad * 2 - (H - pad * 2) * 0.13) / 2;
+    const rowH = (innerH - innerH * 0.12) / 2;
     const checkerR = Math.max(9, Math.min(colW / 2 - 2, rowH / 10 - 1.5));
-    const topY = pad + checkerR + 2;
-    const bottomY = H - pad - checkerR - 2;
+    const topY = innerY0 + checkerR + 2;
+    const bottomY = innerY0 + innerH - checkerR - 2;
     const candidates: [number, number][] = [24, 13, 8, 6, 5].map((p) => [
       colX(pointColumn(p)) / W,
       p > 12 ? topY / H : bottomY / H,

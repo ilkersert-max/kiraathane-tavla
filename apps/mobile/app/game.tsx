@@ -90,6 +90,7 @@ import {
   barX,
   checkerPosition,
   computeLayout,
+  trayDiscPosition,
   type TapTarget,
 } from "../components/boardLayout";
 import { useAuth } from "../src/AuthContext";
@@ -340,16 +341,31 @@ export default function GameScreen() {
         : "Bot Maçı";
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   // Sabit boyut: yalnızca pencere boyutuna bağlıdır (faz değişimlerinde
-  // tahta büyüyüp küçülmez). Yükseklik rezervi üst bilgiye göre değişir.
-  const BOARD_ASPECT = 1.04;
-  const isWideLayout = windowWidth > windowHeight / BOARD_ASPECT + 600;
-  const availW = Math.max(260, windowWidth - spacing.md * 2);
+  // tahta büyüyüp küçülmez). Yükseklik rezervi ince HUD'a göre hesaplanır.
+  // Yatayda yan sütunlar (skor + kontroller) tahtayı sarar; dikeyde tek sütun.
+  const isLandscape = windowWidth > windowHeight * 1.05;
+  const BOARD_ASPECT = isLandscape ? 0.86 : 1.05;
+  const isWideLayout = isLandscape;
+  const sideColumnW = windowWidth < 1080 ? 196 : 240;
+  const availW = Math.max(260, windowWidth - spacing.sm * 2);
   const fitWidth = (reserve: number) =>
-    Math.min(availW, Math.max(300, windowHeight - reserve) / BOARD_ASPECT, 920);
-  let boardWidth = fitWidth(isWideLayout ? 32 : 238);
-  if (!isWideLayout && (windowWidth - boardWidth) / 2 >= 150) {
-    const railWidth = fitWidth(72);
-    if ((windowWidth - railWidth) / 2 >= 150) boardWidth = railWidth;
+    Math.min(availW, Math.max(300, windowHeight - reserve) / BOARD_ASPECT, 980);
+  let boardWidth: number;
+  if (isWideLayout) {
+    boardWidth = Math.max(
+      300,
+      Math.min(
+        windowWidth - sideColumnW * 2 - spacing.sm * 4 - spacing.xs * 2,
+        (windowHeight - spacing.sm * 2) / BOARD_ASPECT,
+        980,
+      ),
+    );
+  } else {
+    boardWidth = fitWidth(168);
+    if ((windowWidth - boardWidth) / 2 >= 150) {
+      const railWidth = fitWidth(72);
+      if ((windowWidth - railWidth) / 2 >= 150) boardWidth = railWidth;
+    }
   }
   const boardHeight = boardWidth * BOARD_ASPECT;
   // Yan boşluk yeterliyse düğmeler tahtanın yanında dikey rayda durur.
@@ -709,20 +725,8 @@ export default function GameScreen() {
 
   const destCenter = (b: BoardState, step: MoveStep) => {
     if (step.to === 0 || step.to === 25) {
-      const tray =
-        step.player === "white"
-          ? boardLayout.offTrayWhite
-          : boardLayout.offTrayBlack;
-      const r = boardLayout.trayDiscR;
-      const stepY = r * 2 * 0.62;
       const count = b.off[step.player];
-      const anchorBottom = (step.player === "white") !== boardFlipped;
-      return {
-        x: tray.x + tray.width / 2,
-        y: anchorBottom
-          ? tray.y + tray.height - 6 - r - count * stepY
-          : tray.y + 6 + r + count * stepY,
-      };
+      return trayDiscPosition(boardLayout, step.player, count);
     }
     const v = b.points[step.to - 1] ?? 0;
     const own = step.player === "white" ? Math.max(0, v) : Math.max(0, -v);
@@ -1383,7 +1387,7 @@ export default function GameScreen() {
             </Pressable>
           </View>
         ) : null}
-        <View style={[styles.sideColumn, isWideLayout && styles.sideColumnWide]}>
+        <View style={[styles.sideColumn, isWideLayout && styles.sideColumnWide, isWideLayout && { width: sideColumnW }]}>
         {isWideLayout ? (
           <View style={styles.topBar}>
             <Pressable accessibilityRole="button"
@@ -1479,13 +1483,11 @@ export default function GameScreen() {
               ))}
             </View>
             <Text style={styles.matchSub}>{pointsToWin} puanlık maç</Text>
-            <View style={styles.chipSlot}>
-              {cube.value > 1 ? (
-                <View style={styles.cubeChip}>
-                  <Text style={styles.cubeChipText}>Zar ×{cube.value}</Text>
-                </View>
-              ) : null}
-            </View>
+            {cube.value > 1 ? (
+              <View style={styles.cubeChip}>
+                <Text style={styles.cubeChipText}>Zar ×{cube.value}</Text>
+              </View>
+            ) : null}
           </View>
           <View
             style={[
@@ -1883,7 +1885,7 @@ export default function GameScreen() {
             ) : null}
           </View>
         ) : null}
-        <View style={[styles.sideColumn, isWideLayout && styles.sideColumnWide]}>
+        <View style={[styles.sideColumn, isWideLayout && styles.sideColumnWide, isWideLayout && { width: sideColumnW }]}>
         {missionToast ? (
           <Text style={styles.missionToast} accessibilityLiveRegion="polite">
             {missionToast}
@@ -1923,14 +1925,14 @@ export default function GameScreen() {
 
         <View style={[styles.phaseSlot, showSideRail && styles.phaseSlotOff]}>
         {phase === "human-roll" && !showSideRail ? (
-          <View style={styles.buttonRow}>
+          <View style={[styles.actionBar, isWideLayout && styles.actionBarWide]}>
             {gameMode === "bot" && config.cubeEnabled && !cubeOffered && canDouble(cube, "white") ? (
               <Pressable accessibilityRole="button"
                 onPress={offerCube}
                 accessibilityLabel="Zarı katla"
                 style={({ pressed }) => [
                   styles.secondaryButton,
-                  styles.rowFlex,
+                  !isWideLayout && styles.rowFlex,
                   pressed && styles.pressed,
                 ]}
               >
@@ -1949,7 +1951,7 @@ export default function GameScreen() {
               disabled={!!turnCtx}
               style={({ pressed }) => [
                 styles.primaryButton,
-                styles.rowFlex,
+                !isWideLayout ? styles.actionPrimary : styles.rowFlex,
                 turnCtx && styles.buttonDisabled,
                 pressed && styles.pressed,
               ]}
@@ -1963,13 +1965,59 @@ export default function GameScreen() {
               />
               <Text style={styles.primaryButtonText}>Zar At</Text>
             </Pressable>
+            {gameMode !== "scenario" ? (
+              <>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Teslim Ol"
+                  onPress={resign}
+                  style={({ pressed }) => [
+                    styles.secondaryButton,
+                    !isWideLayout && styles.iconActionBtn,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <MaterialCommunityIcons
+                    name="flag-outline"
+                    size={iconSize.md}
+                    color={colors.danger}
+                    accessible={false}
+                  />
+                  {isWideLayout ? (
+                    <Text style={[styles.secondaryButtonText, styles.resignText]}>
+                      Teslim Ol
+                    </Text>
+                  ) : null}
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Yeni maç başlat"
+                  onPress={startMatch}
+                  style={({ pressed }) => [
+                    styles.secondaryButton,
+                    !isWideLayout && styles.iconActionBtn,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <MaterialCommunityIcons
+                    name="refresh"
+                    size={iconSize.md}
+                    color={colors.cream}
+                    accessible={false}
+                  />
+                  {isWideLayout ? (
+                    <Text style={styles.secondaryButtonText}>Yeni Maç</Text>
+                  ) : null}
+                </Pressable>
+              </>
+            ) : null}
           </View>
         ) : null}
 
-        {(phase === "human-move" || phase === "human-roll") &&
+        {phase === "human-move" &&
         gameMode !== "scenario" &&
         !showSideRail ? (
-          <View style={styles.controlsRow}>
+          <View style={[styles.actionBar, isWideLayout && styles.actionBarWide]}>
             {phase === "human-move" ? (
               <>
                 <Pressable accessibilityRole="button"
@@ -2015,9 +2063,10 @@ export default function GameScreen() {
             ) : null}
             <Pressable accessibilityRole="button"
               onPress={resign}
+              accessibilityLabel="Teslim Ol"
               style={({ pressed }) => [
                 styles.secondaryButton,
-                styles.rowFlex,
+                !isWideLayout && styles.iconActionBtn,
                 pressed && styles.pressed,
               ]}
             >
@@ -2027,16 +2076,18 @@ export default function GameScreen() {
                 color={colors.danger}
                 accessible={false}
               />
-              <Text style={[styles.secondaryButtonText, styles.resignText]}>
-                Teslim Ol
-              </Text>
+              {isWideLayout ? (
+                <Text style={[styles.secondaryButtonText, styles.resignText]}>
+                  Teslim Ol
+                </Text>
+              ) : null}
             </Pressable>
             <Pressable accessibilityRole="button"
               onPress={startMatch}
               accessibilityLabel="Yeni maç başlat"
               style={({ pressed }) => [
                 styles.secondaryButton,
-                styles.rowFlex,
+                !isWideLayout && styles.iconActionBtn,
                 pressed && styles.pressed,
               ]}
             >
@@ -2046,7 +2097,9 @@ export default function GameScreen() {
                 color={colors.cream}
                 accessible={false}
               />
-              <Text style={styles.secondaryButtonText}>Yeni Maç</Text>
+              {isWideLayout ? (
+                <Text style={styles.secondaryButtonText}>Yeni Maç</Text>
+              ) : null}
             </Pressable>
           </View>
         ) : null}
@@ -2091,8 +2144,9 @@ const gameStyles = (colors: Palette) =>
     screen: { flex: 1, backgroundColor: colors.bg },
     container: {
       flex: 1,
-      padding: spacing.sm,
-      gap: spacing.sm,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: spacing.xs,
+      gap: spacing.xs,
       alignItems: "center",
     },
     containerWide: {
@@ -2101,7 +2155,7 @@ const gameStyles = (colors: Palette) =>
     },
     sideColumn: {
       width: "100%",
-      gap: 10,
+      gap: 6,
     },
     sideColumnWide: {
       width: 240,
@@ -2159,13 +2213,13 @@ const gameStyles = (colors: Palette) =>
     },
     topBarTitle: {
       color: colors.cream,
-      fontSize: 17,
+      fontSize: 15,
       fontFamily: fonts.heading,
-      letterSpacing: 1.4,
+      letterSpacing: 1.2,
     },
     iconButton: {
-      width: 40,
-      height: 40,
+      width: 36,
+      height: 36,
       borderRadius: radius.sm,
       alignItems: "center",
       justifyContent: "center",
@@ -2178,15 +2232,15 @@ const gameStyles = (colors: Palette) =>
       borderBottomWidth: 1,
       borderBottomColor: colors.hairline,
       paddingHorizontal: 2,
-      paddingVertical: 6,
+      paddingVertical: 3,
     },
     message: {
       color: colors.cream,
       fontSize: 13,
-      lineHeight: 18,
+      lineHeight: 17,
       fontFamily: fonts.bodyMedium,
       textAlign: "center",
-      minHeight: 36,
+      minHeight: 20,
     },
     missionToast: {
       alignSelf: "center",
@@ -2281,9 +2335,9 @@ const gameStyles = (colors: Palette) =>
       letterSpacing: 0.6,
     },
     avatar: {
-      width: 30,
-      height: 30,
-      borderRadius: 15,
+      width: 26,
+      height: 26,
+      borderRadius: 13,
       borderWidth: 2,
       borderColor: "#141414",
       alignItems: "center",
@@ -2304,7 +2358,7 @@ const gameStyles = (colors: Palette) =>
     scoreRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
     scoreBig: {
       color: colors.cream,
-      fontSize: 19,
+      fontSize: 17,
       fontFamily: fonts.heading,
       fontVariant: ["tabular-nums"],
     },
@@ -2336,7 +2390,7 @@ const gameStyles = (colors: Palette) =>
       textTransform: "uppercase",
     },
     chipSlot: {
-      minHeight: 24,
+      minHeight: 0,
       justifyContent: "center",
       alignItems: "center",
     },
@@ -2362,7 +2416,11 @@ const gameStyles = (colors: Palette) =>
     },
     scoreSide: { alignItems: "flex-end" },
     controlsRow: { flexDirection: "row", gap: spacing.sm, width: "100%" },
-    phaseSlot: { minHeight: 92 },
+    actionBar: { flexDirection: "row", gap: 6, width: "100%", alignItems: "stretch" },
+    actionBarWide: { flexDirection: "column" },
+    actionPrimary: { flex: 1.6 },
+    iconActionBtn: { width: 44, flexGrow: 0, flexShrink: 0, paddingHorizontal: 0 },
+    phaseSlot: { minHeight: 46 },
     phaseSlotOff: { minHeight: 0 },
     resignText: { color: colors.danger },
     ghostActive: { borderColor: colors.gold, borderWidth: 1.5 },
@@ -2476,7 +2534,7 @@ const gameStyles = (colors: Palette) =>
       fontFamily: fonts.bodySemi,
       fontSize: 12,
       letterSpacing: 0.6,
-      minHeight: 28,
+      minHeight: 20,
       textAlign: "center",
     },
 });

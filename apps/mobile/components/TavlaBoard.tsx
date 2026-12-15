@@ -24,6 +24,7 @@ import {
   computeLayout,
   hitTest,
   pointColumn,
+  trayDiscPosition,
   visualPoint,
   type TapTarget,
 } from "./boardLayout";
@@ -329,8 +330,8 @@ export function TavlaBoard({
             style="stroke"
             strokeWidth={2}
           />
-          {/* Pirinç menteşeler: barın üst/alt uçlarında */}
-          {[layout.innerY0 - 13, layout.innerY0 + layout.innerH + 3].map(
+          {/* Pirinç menteşeler: dış çerçevenin üst/alt uçlarında (cep şeritlerinin dışında) */}
+          {[2, height - 12].map(
             (hy) => {
               const hx = barX(layout) - 3;
               return (
@@ -759,18 +760,12 @@ export function TavlaBoard({
               strokeWidth={2.5}
             />
           ) : null}
-          {/* Çıkan taş göstergeleri */}
+          {/* Çıkan taş göstergeleri (yatay cep şeridi) */}
           {Array.from({ length: Math.min(board.off.white, 15) }, (_, i) => {
             const r = layout.trayDiscR;
-            const step = r * 2 * 0.62;
-            const cx = layout.offTrayWhite.x + layout.offTrayWhite.width / 2;
-            const cy = layout.flipped
-              ? layout.offTrayWhite.y + 6 + r + i * step
-              : layout.offTrayWhite.y +
-                layout.offTrayWhite.height -
-                6 -
-                r -
-                i * step;
+            const pos = trayDiscPosition(layout, "white", i);
+            const cx = pos.x;
+            const cy = pos.y;
             return (
               <Group key={`offw-${i}`}>
                 <Circle cx={cx} cy={cy} r={r} color={colors.whiteChecker} />
@@ -786,7 +781,7 @@ export function TavlaBoard({
               </Group>
             );
           })}
-          {/* Sol hazne: siyahın topladığı pullar */}
+          {/* Siyahın topladığı pullar (cep şeridi) */}
           <RoundedRect
             x={layout.offTrayBlack.x}
             y={layout.offTrayBlack.y}
@@ -820,15 +815,9 @@ export function TavlaBoard({
           ) : null}
           {Array.from({ length: Math.min(board.off.black, 15) }, (_, i) => {
             const r = layout.trayDiscR;
-            const step = r * 2 * 0.62;
-            const cx = layout.offTrayBlack.x + layout.offTrayBlack.width / 2;
-            const cy = layout.flipped
-              ? layout.offTrayBlack.y +
-                layout.offTrayBlack.height -
-                6 -
-                r -
-                i * step
-              : layout.offTrayBlack.y + 6 + r + i * step;
+            const pos = trayDiscPosition(layout, "black", i);
+            const cx = pos.x;
+            const cy = pos.y;
             return (
               <Group key={`offb-${i}`}>
                 <Circle cx={cx} cy={cy} r={r} color="#17100B" />
@@ -881,15 +870,17 @@ export function TavlaBoard({
           );
         })}
         {/* Marka yazısı kaldırıldı: bot zarları bu alana oturuyor */}
+        {/* Cep sayaçları: pulların dizildiği yönün karşı ucunda */}
         <Text
           style={[
             styles.trayCount,
             {
-              left: layout.offTrayWhite.x,
-              width: layout.offTrayWhite.width,
-              top: layout.flipped
-                ? layout.offTrayWhite.y + layout.offTrayWhite.height - 24
-                : layout.offTrayWhite.y + 6,
+              left:
+                layout.offTrayWhite.y < height / 2
+                  ? layout.offTrayWhite.x + layout.offTrayWhite.width - 28
+                  : layout.offTrayWhite.x + 4,
+              width: 24,
+              top: layout.offTrayWhite.y + layout.offTrayWhite.height / 2 - 9,
             },
           ]}
         >
@@ -899,11 +890,12 @@ export function TavlaBoard({
           style={[
             styles.trayCount,
             {
-              left: layout.offTrayBlack.x,
-              width: layout.offTrayBlack.width,
-              top: layout.flipped
-                ? layout.offTrayBlack.y + 6
-                : layout.offTrayBlack.y + layout.offTrayBlack.height - 24,
+              left:
+                layout.offTrayBlack.y < height / 2
+                  ? layout.offTrayBlack.x + layout.offTrayBlack.width - 28
+                  : layout.offTrayBlack.x + 4,
+              width: 24,
+              top: layout.offTrayBlack.y + layout.offTrayBlack.height / 2 - 9,
             },
           ]}
         >
